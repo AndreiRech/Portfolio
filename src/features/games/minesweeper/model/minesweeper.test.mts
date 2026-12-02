@@ -56,3 +56,35 @@ test("the minefield clock starts on the first opening and freezes on a win or lo
   assert.deepEqual(won.clock, { startedAt: 1000, finishedAt: 7000 });
   assert.equal(freshField("easy").clock.startedAt, null);
 });
+
+test("chordCell opens remaining neighbors when adjacent flags match the cell number", async () => {
+  const { chordCell, nearbyMines } = await import("./minesweeper.ts");
+  const start = openCell(freshField("easy"), 40, 10, 1000);
+  // Find an opened cell with at least one nearby mine.
+  const numbered = start.opened.find((cell) => nearbyMines(start, cell) > 0)!;
+  assert.ok(numbered !== undefined);
+  // Without matching flags, chording does nothing.
+  assert.equal(chordCell(start, numbered, 2000), start);
+
+  // Flag every adjacent mine accurately, then chord to open all remaining safe neighbors.
+  let flagged = start;
+  const adjacent = neighbors(numbered, start.side);
+  for (const cell of adjacent)
+    if (start.mines.includes(cell)) flagged = flagCell(flagged, cell);
+  const chorded = chordCell(flagged, numbered, 3000);
+  assert.notEqual(chorded.status, "lost");
+  for (const cell of adjacent)
+    if (!start.mines.includes(cell)) assert.ok(chorded.opened.includes(cell));
+
+  // If a wrong neighbor is flagged instead of a mine, chording hits the mine and records detonated.
+  const mineNeighbor = adjacent.find((cell) => start.mines.includes(cell))!;
+  const safeClosed = adjacent.find(
+    (cell) => !start.mines.includes(cell) && !start.opened.includes(cell),
+  );
+  if (safeClosed !== undefined && nearbyMines(start, numbered) === 1) {
+    const misflagged = flagCell(start, safeClosed);
+    const boom = chordCell(misflagged, numbered, 4000);
+    assert.equal(boom.status, "lost");
+    assert.equal(boom.detonated, mineNeighbor);
+  }
+});

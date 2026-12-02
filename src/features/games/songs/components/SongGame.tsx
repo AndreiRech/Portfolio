@@ -10,7 +10,16 @@ import {
 } from "react";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
-import { ArrowRight, Pause, Play, SkipForward, X, Check } from "lucide-react";
+import {
+  ArrowRight,
+  Pause,
+  Play,
+  SkipForward,
+  Volume2,
+  VolumeX,
+  X,
+  Check,
+} from "lucide-react";
 import GameHelp from "../../components/GameHelp";
 import DailyFinish from "../../daily/components/DailyFinish";
 import { useDailyProgress, useToday } from "../../daily/hooks/useDaily";
@@ -386,6 +395,9 @@ function SongBoard({
   const { language } = useSettings();
   const c = playCopy[language];
   const [query, setQuery] = useState("");
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [volume, setVolume] = useState(0.85);
+  const [muted, setMuted] = useState(false);
   const [audio, setAudio] = useState<"idle" | "loading" | "playing" | "error">(
     "idle",
   );
@@ -416,6 +428,32 @@ function SongBoard({
   const PREVIEW_SECONDS = 30;
   const done = round.status !== "playing";
   const results = done ? [] : searchSongs(guesses, query);
+  const highlighted =
+    results.length > 0 ? Math.min(selectedIndex, results.length - 1) : -1;
+
+  useEffect(() => {
+    if (player.current) {
+      player.current.volume = muted ? 0 : volume;
+    }
+  }, [volume, muted]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey || event.key !== " ")
+        return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target?.closest("input, textarea, select, button, a, [contenteditable]")
+      )
+        return;
+      if (audio === "error") return;
+      event.preventDefault();
+      if (audio === "playing" || audio === "loading") stop();
+      else startClip(done ? Infinity : limit);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   function stop() {
     cancelAnimationFrame(frame.current);
@@ -435,6 +473,7 @@ function SongBoard({
       },
       () => setAudio("playing"),
     );
+    clip.volume = muted ? 0 : volume;
     player.current = clip;
     setProgress(0);
     setAudio("loading");
@@ -495,7 +534,7 @@ function SongBoard({
         <span className="memory-best">{stat}</span>
       </div>
       <h2 id="songs-title">{c.songsTitle}</h2>
-      <GameHelp>{intro}</GameHelp>
+      <GameHelp guide={intro === c.songDailyIntro ? "songs-daily" : "songs"} />
       {children}
 
       <ol className="song-attempts" aria-label={c.attempts}>
@@ -576,6 +615,33 @@ function SongBoard({
             {c.seconds}
           </span>
         </div>
+        <div className="song-volume">
+          <button
+            type="button"
+            className="song-mute"
+            aria-label={c.songVolume}
+            aria-pressed={muted || volume === 0}
+            onClick={() => setMuted((current) => !current)}
+          >
+            {muted || volume === 0 ? (
+              <VolumeX size={16} aria-hidden="true" />
+            ) : (
+              <Volume2 size={16} aria-hidden="true" />
+            )}
+          </button>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            value={muted ? 0 : Math.round(volume * 100)}
+            aria-label={c.songVolume}
+            onChange={(event) => {
+              const next = Number(event.target.value) / 100;
+              setMuted(next === 0);
+              setVolume(next);
+            }}
+          />
+        </div>
         <p className="song-status" role="status" aria-live="polite">
           {audio === "loading"
             ? c.audioLoading
@@ -613,7 +679,8 @@ function SongBoard({
           className="song-guess"
           onSubmit={(event) => {
             event.preventDefault();
-            if (results[0]) guess(results[0]);
+            if (highlighted >= 0 && results[highlighted])
+              guess(results[highlighted]);
           }}
         >
           <label htmlFor={`${listId}-input`} className="sr-only">
@@ -622,16 +689,51 @@ function SongBoard({
           <input
             id={`${listId}-input`}
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setSelectedIndex(0);
+            }}
+            onKeyDown={(event) => {
+              if (!results.length) return;
+              if (event.key === "ArrowDown") {
+                event.preventDefault();
+                setSelectedIndex((current) => (current + 1) % results.length);
+              } else if (event.key === "ArrowUp") {
+                event.preventDefault();
+                setSelectedIndex(
+                  (current) => (current - 1 + results.length) % results.length,
+                );
+              } else if (event.key === "Escape") {
+                event.preventDefault();
+                setQuery("");
+                setSelectedIndex(0);
+              }
+            }}
             placeholder={c.guessPlaceholder}
             autoComplete="off"
             aria-describedby={`${listId}-hint`}
             aria-controls={listId}
+            aria-activedescendant={
+              highlighted >= 0 ? `${listId}-opt-${highlighted}` : undefined
+            }
           />
-          <ul id={listId} className="song-results" aria-label={c.guessLabel}>
-            {results.map((item) => (
+          <ul
+            id={listId}
+            className="song-results"
+            role="listbox"
+            aria-label={c.guessLabel}
+          >
+            {results.map((item, index) => (
               <li key={`${item.title}|${item.artist}`}>
-                <button type="button" onClick={() => guess(item)}>
+                <button
+                  id={`${listId}-opt-${index}`}
+                  type="button"
+                  role="option"
+                  aria-selected={index === highlighted}
+                  data-active={index === highlighted}
+                  onMouseEnter={() => setSelectedIndex(index)}
+                  onClick={() => guess(item)}
+                >
                   <strong>{item.title}</strong>
                   <span>{item.artist}</span>
                 </button>

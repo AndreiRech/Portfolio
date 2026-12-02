@@ -1,3 +1,4 @@
+import { getReward } from "../../../collectibles/data/collectibles.ts";
 import {
   answerTheme,
   isOver,
@@ -10,6 +11,7 @@ export const ROUND_MS = 20000;
 export type TimedRarityState = RarityState & {
   started: boolean;
   deadline: number | null;
+  claimedReward?: string | null;
 };
 export const freshTimedRarity = (): TimedRarityState => ({
   rounds: [],
@@ -50,10 +52,19 @@ export function submitTimed(
     ? { ...result, state: { ...state, ...result.state, deadline: null } }
     : result;
 }
+export function claimExpeditionReward(
+  state: TimedRarityState,
+  rewardId: string,
+): TimedRarityState {
+  if (!isOver(state) || state.claimedReward || !getReward(rewardId))
+    return state;
+  return { ...state, claimedReward: rewardId };
+}
 export function parseTimedRarity(value: unknown): TimedRarityState | null {
   const base = parseRarity(value);
   if (!base) return null;
-  const { started, deadline } = value as Partial<TimedRarityState>;
+  const { started, deadline, claimedReward } =
+    value as Partial<TimedRarityState>;
   if (
     typeof started !== "boolean" ||
     (deadline !== null &&
@@ -62,5 +73,13 @@ export function parseTimedRarity(value: unknown): TimedRarityState | null {
     (isOver(base) && deadline !== null)
   )
     return null;
-  return { ...base, started, deadline: deadline! };
+  if (
+    claimedReward !== undefined &&
+    claimedReward !== null &&
+    (typeof claimedReward !== "string" || !getReward(claimedReward))
+  )
+    return null;
+  return claimedReward
+    ? { ...base, started, deadline: deadline!, claimedReward }
+    : { ...base, started, deadline: deadline! };
 }

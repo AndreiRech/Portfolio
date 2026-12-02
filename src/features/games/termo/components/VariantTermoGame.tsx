@@ -289,7 +289,7 @@ export default function VariantTermoGame({
       </div>
       <h2 id="termo-variant-title">{c.termoTaglines[mode]}</h2>
       <PortugueseOnly />
-      <GameHelp>{c.termoRules[mode]}</GameHelp>
+      <GameHelp guide={`termo-${mode}`} />
       {mode === "between" ? (
         <>
           <div className="termo-between" aria-label={c.termoInterval}>

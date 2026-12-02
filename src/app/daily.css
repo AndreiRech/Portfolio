@@ -36,13 +36,14 @@
   margin: 4px auto 16px;
 }
 /* PT-BR ribbon across the panel's top-left corner, for English visitors. */
-.game-panel .daily-lab {
+.game-panel {
   position: relative;
 }
 .pt-ribbon {
   position: absolute;
   top: 0;
   left: 0;
+  z-index: 3;
   width: 96px;
   height: 96px;
   margin: 0;
@@ -83,6 +84,10 @@
 }
 .daily-giveup:hover {
   color: var(--fg) !important;
+}
+.daily-giveup[data-confirm="true"] {
+  border-color: var(--mark-wrong) !important;
+  color: var(--mark-wrong) !important;
 }
 
 /* Finished: verdict, share and the wait for tomorrow. */
@@ -373,13 +378,36 @@ button.termo-tile {
   display: grid;
   justify-items: center;
 }
+.cw-current-bar {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: stretch;
+  gap: 6px;
+  width: 100%;
+  margin-bottom: 10px;
+}
+.cw-nav-btn {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--fg);
+  cursor: pointer;
+}
+.cw-nav-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
 .cw-current {
   display: flex;
   align-items: baseline;
   gap: 10px;
   width: 100%;
   min-height: 48px;
-  margin-bottom: 10px;
+  margin: 0;
   padding: 10px 12px;
   border-left: 4px solid var(--accent);
   background: var(--bg);
@@ -568,6 +596,16 @@ button.termo-tile {
   );
   color: var(--accent);
 }
+.sudoku-cell[data-blocker="true"] {
+  background: color-mix(in srgb, var(--mark-wrong) 42%, var(--bg));
+  color: var(--fg);
+  animation: verdict-shake 0.35s steps(4, end);
+}
+.sudoku-cell[data-hinted="true"] {
+  background: color-mix(in srgb, var(--mark-right) 40%, var(--bg));
+  color: var(--fg);
+  animation: verdict-pop 0.4s steps(5, end) both;
+}
 .sudoku-notes {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -579,24 +617,50 @@ button.termo-tile {
   display: grid;
   place-items: center;
   color: var(--muted);
-  font: 400 calc(var(--cell) * 0.2) / 1 var(--font-body);
+  font: 400 calc(var(--cell) * 0.21) / 1 var(--font-body);
   font-style: normal;
+  border-radius: 2px;
+}
+.sudoku-notes i[data-match="true"] {
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 700;
+}
+.sudoku-notice {
+  min-height: 1.5em;
+  margin: 10px 0 0;
 }
 .sudoku-pad {
   display: grid;
-  grid-template-columns: repeat(9, 1fr);
+  grid-template-columns: repeat(9, minmax(0, 1fr));
   gap: 6px;
   width: min(100%, 460px);
-  margin: 20px auto 0;
+  margin: 12px auto 0;
 }
 .sudoku-pad button {
-  height: 52px;
-  padding: 0;
-  border: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 54px;
+  padding: 4px 2px;
+  border: 2px solid transparent;
   background: var(--raised);
   box-shadow: inset 0 -3px 0 #0005;
   color: var(--fg);
   font: 400 20px/1 var(--font-heading);
+}
+.sudoku-pad button small {
+  color: var(--muted);
+  font: 500 11px/1 var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+.sudoku-pad button[data-focus="true"] {
+  border-color: var(--accent);
+}
+.sudoku-pad button[data-blocked="true"] {
+  opacity: 0.45;
 }
 .sudoku-pad button:hover:not(:disabled) {
   background: color-mix(in srgb, var(--raised) 80%, var(--fg));
@@ -606,8 +670,15 @@ button.termo-tile {
   translate: 0 2px;
 }
 .sudoku-pad button:disabled {
-  opacity: 0.3;
+  opacity: 0.28;
   cursor: default;
+}
+.sudoku-hint-btn {
+  color: var(--accent) !important;
+}
+.sudoku-hint-btn:disabled {
+  color: var(--muted) !important;
+  opacity: 0.45;
 }
 
 @media (max-width: 640px) {
@@ -630,7 +701,14 @@ button.termo-tile {
     font-size: 11px;
   }
   .sudoku-pad {
-    gap: 4px;
+    gap: 3px;
+  }
+  .sudoku-pad button {
+    min-height: 48px;
+    font-size: 17px;
+  }
+  .sudoku-pad button small {
+    font-size: 10px;
   }
 }
 
@@ -640,6 +718,8 @@ button.termo-tile {
   .termo-row[data-shake="true"],
   .conexo-grid[data-shake],
   .conexo-group[data-new="true"],
+  .sudoku-cell[data-blocker="true"],
+  .sudoku-cell[data-hinted="true"],
   .daily-finish {
     animation: none;
   }
@@ -798,21 +878,117 @@ button.termo-tile {
   font: 400 18px var(--font-heading);
   text-align: right;
 }
-/* Descida na masmorra: a 192 × 108 canvas scaled up with crisp pixels. */
+/* Descida na masmorra: 240 × 152 vertical excavation canvas & expedition UI. */
+.rarity-expedition-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  width: min(100%, 960px);
+  margin: 0 auto;
+  align-items: start;
+}
+@media (min-width: 960px) {
+  .rarity-expedition-layout {
+    grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.95fr);
+    gap: 24px;
+    align-items: center;
+  }
+}
+.games-page[data-fullscreen="true"] .rarity-lab {
+  padding-top: 16px;
+  padding-bottom: 20px;
+}
+.games-page[data-fullscreen="true"] .rarity-lab > .play-panel-heading {
+  margin-bottom: 6px;
+}
+.games-page[data-fullscreen="true"] .rarity-lab > h2 {
+  font-size: clamp(20px, 2.2vw, 26px);
+  margin-bottom: 4px;
+}
+.games-page[data-fullscreen="true"] .rarity-lab > .game-help {
+  margin: 0 auto 10px;
+}
+.games-page[data-fullscreen="true"] .rarity-track {
+  margin: 0 auto 14px;
+}
+.games-page[data-fullscreen="true"] .rarity-expedition-layout {
+  width: min(100%, 1220px);
+}
+@media (min-width: 960px) {
+  .games-page[data-fullscreen="true"] .rarity-expedition-layout {
+    grid-template-columns: minmax(0, 1.3fr) minmax(360px, 0.92fr);
+    gap: 28px;
+    align-items: start;
+  }
+}
+.rarity-stage-column,
+.rarity-action-column {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.rarity-expedition-layout .rarity-card,
+.rarity-expedition-layout .rarity-summary,
+.rarity-expedition-layout .daily-finish {
+  width: 100%;
+  max-width: none;
+}
+.rarity-summary-stack {
+  display: grid;
+  gap: 14px;
+}
+.rarity-start-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  max-width: 36ch;
+}
+.rarity-track li[data-diving="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.rarity-verdict-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+}
+.rarity-reveal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+.rarity-reveal[data-tier="meteor"][data-settled="true"] {
+  border-color: #ffd35c;
+  box-shadow:
+    4px 4px 0 #0006,
+    0 0 0 2px rgba(255, 211, 92, 0.35);
+}
+.rarity-reveal[data-tier="drill"][data-settled="true"] {
+  border-color: #70d8d4;
+}
 .dungeon-scene {
   position: relative;
   width: 100%;
-  max-width: 512px;
+  max-width: 640px;
   margin: 0 auto;
   border: 2px solid var(--line);
   background: #0e0d14;
-  transition:
-    opacity 0.4s steps(4, end),
-    filter 0.4s steps(4, end);
+  box-shadow: 4px 4px 0 #0005;
+  overflow: hidden;
 }
-.dungeon-scene[data-dim="true"] {
-  opacity: 0.35;
-  filter: grayscale(0.6);
+.dungeon-scene[data-tier="drill"] {
+  border-color: #70d8d4;
+}
+.dungeon-scene[data-tier="meteor"] {
+  border-color: #ffd35c;
+  box-shadow:
+    4px 4px 0 #0006,
+    0 0 24px rgba(255, 211, 92, 0.22);
 }
 .dungeon-scene canvas {
   display: block;
@@ -822,16 +998,203 @@ button.termo-tile {
 }
 .dungeon-hud {
   position: absolute;
-  top: 8px;
+  top: 10px;
   left: 10px;
+  padding: 5px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(12, 12, 18, 0.78);
   color: #fff7d6;
-  font: 400 15px/1 var(--font-heading);
+  font: 400 14px/1 var(--font-heading);
   text-shadow: 2px 2px 0 #000;
 }
+.dungeon-delta {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  padding: 5px 10px;
+  border: 2px solid var(--line);
+  background: rgba(12, 12, 18, 0.85);
+  color: var(--fg);
+  font: 400 14px/1 var(--font-heading);
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    opacity 0.18s steps(3, end),
+    transform 0.18s steps(3, end);
+}
+.dungeon-delta[data-visible="true"] {
+  opacity: 1;
+  transform: translateY(0);
+}
+.dungeon-delta[data-tier="dig"] {
+  border-color: #8fc97f;
+  color: #cce5a4;
+}
+.dungeon-delta[data-tier="drill"] {
+  border-color: #70d8d4;
+  color: #a4f5f2;
+}
+.dungeon-delta[data-tier="meteor"] {
+  border-color: #ffd35c;
+  color: #ffe89a;
+}
+.dungeon-zone-banner {
+  position: absolute;
+  top: 44px;
+  left: 50%;
+  transform: translateX(-50%) scale(0.92);
+  padding: 6px 14px;
+  border: 2px solid var(--accent);
+  background: rgba(12, 12, 18, 0.92);
+  color: #fff7d6;
+  font: 400 14px/1 var(--font-heading);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.2s steps(3, end),
+    transform 0.2s steps(3, end);
+}
+.dungeon-zone-banner[data-visible="true"] {
+  opacity: 1;
+  transform: translateX(-50%) scale(1);
+}
 .dungeon-reached {
-  margin: 12px 0 16px;
-  font: 400 18px/1.2 var(--font-heading);
+  margin: 0;
+  font: 400 19px/1.25 var(--font-heading);
   text-align: center;
+}
+
+/* Expedition pixel-art relic shelf */
+.rarity-relic-shelf {
+  padding: 12px 14px;
+  border: 2px solid var(--line);
+  background: var(--bg);
+}
+.rarity-relic-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-bottom: 10px;
+}
+.rarity-relic-head span {
+  font: 400 14px/1 var(--font-heading);
+  color: var(--fg);
+}
+.rarity-relic-head small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.rarity-relic-list {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rarity-relic-list li {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 8px 4px;
+  border: 2px solid var(--line);
+  background: var(--surface);
+  color: color-mix(in srgb, var(--muted) 45%, transparent);
+  text-align: center;
+}
+.rarity-relic-list li[data-unlocked="true"] {
+  border-color: var(--relic-color, var(--accent));
+  background: color-mix(
+    in srgb,
+    var(--relic-color, var(--accent)) 14%,
+    var(--bg)
+  );
+  color: var(--fg);
+  box-shadow: 2px 2px 0 #0004;
+}
+.rarity-relic-list li[data-fresh="true"] {
+  animation: verdict-pop 0.45s steps(5, end) both;
+}
+.rarity-relic-floor {
+  font: 400 11px/1 var(--font-heading);
+  color: var(--muted);
+}
+.rarity-relic-list li[data-unlocked="true"] .rarity-relic-floor {
+  color: var(--relic-color, var(--accent));
+}
+.rarity-relic-list li small {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+  line-height: 1.2;
+  color: var(--muted);
+}
+.rarity-relic-list li[data-unlocked="true"] small {
+  color: var(--fg);
+}
+
+/* Tangible Expedition Chest Reward card */
+.rarity-chest-card {
+  display: grid;
+  gap: 14px;
+  padding: 16px 18px;
+  border: 2px solid var(--chest-color, var(--accent));
+  background: color-mix(
+    in srgb,
+    var(--chest-color, var(--accent)) 10%,
+    var(--bg)
+  );
+  box-shadow: 4px 4px 0 #0005;
+}
+.rarity-chest-unopened,
+.rarity-chest-revealed {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.rarity-chest-art-pair {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.rarity-chest-art-pair .reward-art {
+  width: 56px;
+  height: 56px;
+}
+.rarity-chest-meta {
+  display: grid;
+  gap: 4px;
+  text-align: left;
+  min-width: 0;
+}
+.rarity-chest-kicker {
+  color: var(--chest-accent, var(--accent));
+  font: 400 12px/1.2 var(--font-heading);
+}
+.rarity-chest-meta strong {
+  font: 400 20px/1.15 var(--font-heading);
+  color: var(--fg);
+}
+.rarity-chest-meta p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.rarity-chest-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.rarity-chest-actions > * {
+  flex: 1 1 140px;
+  justify-content: center;
 }
 @media (max-width: 640px) {
   .rarity-input {
@@ -840,14 +1203,29 @@ button.termo-tile {
   .rarity-meter i {
     width: 12px;
   }
+  .rarity-relic-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .rarity-chest-unopened,
+  .rarity-chest-revealed {
+    flex-direction: column;
+    text-align: center;
+  }
+  .rarity-chest-meta {
+    justify-items: center;
+    text-align: center;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .rarity-reveal,
   .rarity-theme,
-  .rarity-input[data-shake="true"] {
+  .rarity-input[data-shake="true"],
+  .rarity-relic-list li[data-fresh="true"] {
     animation: none;
   }
-  .dungeon-scene {
+  .dungeon-scene,
+  .dungeon-delta,
+  .dungeon-zone-banner {
     transition: none;
   }
 }
@@ -1462,30 +1840,9 @@ button.termo-tile {
   border-color: var(--accent);
 }
 .game-help {
-  margin: 12px auto 24px;
-  max-width: 620px;
-  color: var(--muted);
-  text-align: center;
-}
-.game-help summary {
-  cursor: pointer;
-  width: fit-content;
-  margin: auto;
-  font-size: 14px;
-}
-.game-help summary span {
-  display: inline-grid;
-  place-items: center;
-  border: 1px solid var(--line);
-  width: 20px;
-  height: 20px;
-  margin-left: 5px;
-}
-.game-help > div {
-  padding: 16px;
-  line-height: 1.7;
-  background: var(--bg);
-  margin-top: 12px;
+  display: flex;
+  justify-content: center;
+  margin: 4px auto 22px;
 }
 
 /* Color memory, scale estimation and the infinite minefield share arcade tokens. */
@@ -1813,6 +2170,12 @@ button.termo-tile {
   border-color: transparent;
   cursor: default;
 }
+.mine-cell[data-chord="true"] {
+  cursor: pointer;
+}
+.mine-cell[data-chord="true"]:hover {
+  border-color: var(--line);
+}
 .mine-cell[data-number="1"] {
   color: #80c8ec;
 }
@@ -1822,9 +2185,34 @@ button.termo-tile {
 .mine-cell[data-number="3"] {
   color: var(--mark-place);
 }
+.mine-cell[data-number="4"] {
+  color: var(--level-3);
+}
+.mine-cell[data-number="5"] {
+  color: var(--mark-wrong);
+}
+.mine-cell[data-number="6"] {
+  color: #66d9cf;
+}
+.mine-cell[data-number="7"] {
+  color: var(--level-4);
+}
+.mine-cell[data-number="8"] {
+  color: var(--muted);
+}
 .mine-cell[data-mine="true"] {
   background: var(--accent);
   color: var(--mark-ink);
+}
+.mine-cell[data-detonated="true"] {
+  background: var(--mark-wrong);
+  border-color: var(--fg);
+  color: var(--mark-ink);
+}
+.mine-cell[data-wrong-flag="true"] {
+  background: color-mix(in srgb, var(--mark-wrong) 25%, var(--bg));
+  border-color: var(--mark-wrong);
+  color: var(--mark-wrong);
 }
 .mine-cell:focus-visible {
   outline: 2px solid var(--accent);

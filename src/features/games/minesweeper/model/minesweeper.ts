@@ -17,6 +17,7 @@ export type Minefield = {
   opened: number[];
   flags: number[];
   status: "ready" | "playing" | "won" | "lost";
+  detonated?: number | null;
 };
 export function neighbors(index: number, side: number): number[] {
   const row = Math.floor(index / side),
@@ -93,15 +94,27 @@ export function openCell(
       status: "playing",
     };
   }
-  if (current.mines.includes(index))
-    return {
-      ...current,
-      clock: advanceClock(current.clock, seed, true)!,
-      opened: [...current.opened, index],
-      status: "lost",
-    };
+  if (current.mines.includes(index)) return detonate(current, index, seed);
+  return revealSafe(current, [index], seed);
+}
+
+function detonate(current: Minefield, index: number, now: number): Minefield {
+  return {
+    ...current,
+    clock: advanceClock(current.clock, now, true)!,
+    opened: [...current.opened, index],
+    status: "lost",
+    detonated: index,
+  };
+}
+
+function revealSafe(
+  current: Minefield,
+  starts: number[],
+  now: number,
+): Minefield {
   const opened = new Set(current.opened),
-    pending = [index];
+    pending = [...starts];
   while (pending.length) {
     const cell = pending.pop()!;
     if (
@@ -116,17 +129,41 @@ export function openCell(
         ...neighbors(cell, current.side).filter((i) => !opened.has(i)),
       );
   }
+  const won = opened.size === current.side ** 2 - current.mines.length;
   return {
     ...current,
-    clock: advanceClock(
-      current.clock,
-      seed,
-      opened.size === current.side ** 2 - current.mines.length,
-    )!,
+    clock: advanceClock(current.clock, now, won)!,
     opened: [...opened],
-    status:
-      opened.size === current.side ** 2 - current.mines.length
-        ? "won"
-        : "playing",
+    status: won ? "won" : "playing",
   };
+}
+
+/** Opens all unflagged closed neighbors when a numbered cell has matching flags. */
+export function chordCell(
+  field: Minefield,
+  index: number,
+  now: number,
+): Minefield {
+  if (
+    field.status !== "playing" ||
+    !Number.isInteger(index) ||
+    index < 0 ||
+    index >= field.side ** 2 ||
+    !field.opened.includes(index)
+  )
+    return field;
+  const count = nearbyMines(field, index);
+  if (count <= 0) return field;
+  const adjacent = neighbors(index, field.side);
+  const flaggedCount = adjacent.filter((cell) =>
+    field.flags.includes(cell),
+  ).length;
+  if (flaggedCount !== count) return field;
+  const targets = adjacent.filter(
+    (cell) => !field.opened.includes(cell) && !field.flags.includes(cell),
+  );
+  if (!targets.length) return field;
+  const hit = targets.find((cell) => field.mines.includes(cell));
+  if (hit !== undefined) return detonate(field, hit, now);
+  return revealSafe(field, targets, now);
 }

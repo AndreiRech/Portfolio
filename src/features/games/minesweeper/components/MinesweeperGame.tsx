@@ -1,12 +1,14 @@
 "use client";
 import { useEffect, useState, type CSSProperties } from "react";
-import { Flag, Bomb } from "lucide-react";
+import { Flag, Bomb, X } from "lucide-react";
 import { useSettings } from "@/shared/i18n/SettingsContext";
+import { sfx } from "@/shared/lib/sfx";
 import { useUnlock } from "@/features/achievements/hooks/AchievementContext";
 import GameHelp from "../../components/GameHelp";
 import GameTimes from "../../records/components/GameTimes";
 import {
   LEVELS,
+  chordCell,
   freshField,
   flagCell,
   openCell,
@@ -21,10 +23,27 @@ export default function MinesweeperGame() {
   const [field, setField] = useState(() => freshField("easy"));
   const [flagging, setFlagging] = useState(false);
   useEffect(() => {
-    if (field.status !== "won") return;
-    unlock("mine-clear");
-    if (level === "hard") unlock("mine-expert");
+    if (field.status === "won") {
+      sfx.reveal(2);
+      unlock("mine-clear");
+      if (level === "hard") unlock("mine-expert");
+    } else if (field.status === "lost") {
+      sfx.wrong();
+    }
   }, [field.status, level, unlock]);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable]")) return;
+      if (event.key.toLowerCase() === "f") {
+        event.preventDefault();
+        setFlagging((value) => !value);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const done = field.status === "won" || field.status === "lost";
   const reset = (next: Level) => {
     setLevel(next);
@@ -33,11 +52,7 @@ export default function MinesweeperGame() {
   return (
     <article className="daily-lab mines-lab" aria-labelledby="mines-title">
       <h2 id="mines-title">{pt ? "Campo minado" : "Minesweeper"}</h2>
-      <GameHelp>
-        {pt
-          ? "Abra todas as casas sem minas. Os números indicam quantas minas estão nas oito casas vizinhas. A primeira abertura é segura. Use o botão Bandeiras ou o botão direito para marcar uma mina."
-          : "Open every safe cell. Numbers count mines in the eight neighboring cells. The first opening is safe. Use Flag mode or right-click to mark a mine."}
-      </GameHelp>
+      <GameHelp guide="minesweeper" />
       <div
         className="level-picker"
         role="group"
@@ -91,31 +106,56 @@ export default function MinesweeperGame() {
           {Array.from({ length: field.side ** 2 }, (_, index) => {
             const opened = field.opened.includes(index),
               flagged = field.flags.includes(index),
-              mine = done && field.mines.includes(index),
-              count = opened ? nearbyMines(field, index) : 0;
+              isMine = field.mines.includes(index),
+              mine = done && isMine,
+              wrongFlag = done && flagged && !isMine,
+              detonated = done && field.detonated === index,
+              count = opened ? nearbyMines(field, index) : 0,
+              canChord = !done && opened && count > 0;
             return (
               <button
                 key={index}
                 className="mine-cell"
                 data-open={opened}
-                data-mine={mine}
+                data-mine={mine && !flagged}
+                data-detonated={detonated}
+                data-wrong-flag={wrongFlag}
+                data-chord={canChord}
                 data-number={count}
-                disabled={done || opened}
-                aria-label={`${pt ? "Linha" : "Row"} ${Math.floor(index / field.side) + 1}, ${pt ? "coluna" : "column"} ${(index % field.side) + 1}: ${mine ? (pt ? "mina" : "mine") : flagged ? (pt ? "bandeira" : "flag") : opened ? count : pt ? "fechada" : "covered"}`}
+                disabled={done || (opened && count === 0)}
+                aria-label={`${pt ? "Linha" : "Row"} ${Math.floor(index / field.side) + 1}, ${pt ? "coluna" : "column"} ${(index % field.side) + 1}: ${wrongFlag ? (pt ? "bandeira errada" : "wrong flag") : mine ? (pt ? "mina" : "mine") : flagged ? (pt ? "bandeira" : "flag") : opened ? count : pt ? "fechada" : "covered"}`}
                 onClick={() => {
                   const seed = Date.now();
-                  setField((current) =>
-                    flagging
+                  if (canChord) {
+                    setField((current) => {
+                      const next = chordCell(current, index, seed);
+                      if (next !== current && next.status === "playing")
+                        sfx.tick();
+                      return next;
+                    });
+                    return;
+                  }
+                  setField((current) => {
+                    const next = flagging
                       ? flagCell(current, index)
-                      : openCell(current, index, LEVELS[level].mines, seed),
-                  );
+                      : openCell(current, index, LEVELS[level].mines, seed);
+                    if (next !== current && next.status === "playing")
+                      sfx.tick();
+                    return next;
+                  });
                 }}
                 onContextMenu={(event) => {
                   event.preventDefault();
-                  setField((current) => flagCell(current, index));
+                  setField((current) => {
+                    const next = flagCell(current, index);
+                    if (next !== current) sfx.tick();
+                    return next;
+                  });
                 }}
               >
-                {mine ? (
+                {wrongFlag ? (
+                  <X size={16} aria-hidden="true" />
+                ) : mine && !flagged ? (
                   <Bomb size={18} aria-hidden="true" />
                 ) : flagged ? (
                   <Flag size={16} aria-hidden="true" />

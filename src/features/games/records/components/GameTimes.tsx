@@ -14,24 +14,29 @@ import {
   type RunClock,
 } from "../model/records";
 
-export default function GameTimes({
+type LevelKey = keyof (typeof playCopy)["en"]["levels"];
+
+export default function GameTimes<L extends LevelKey = Level>({
   game,
   level,
+  levels,
   clock,
   won,
 }: {
   game: "sudoku" | "minesweeper";
-  level: Level;
+  level: L;
+  levels?: readonly L[];
   clock: RunClock | null;
   won: boolean;
 }) {
   const { language } = useSettings();
   const c = playCopy[language];
+  const activeLevels = (levels ?? LEVELS) as readonly L[];
   const [records, setRecords] = useDailyProgress(
     `${game}-best-times-v1`,
     "alltime",
-    freshBestTimes,
-    parseBestTimes,
+    () => freshBestTimes(activeLevels),
+    (value) => parseBestTimes(value, activeLevels),
   );
   const ready = records !== null;
   const start = clock?.startedAt,
@@ -61,7 +66,7 @@ export default function GameTimes({
       <div className="game-best-times">
         <span>{c.fastestTimes}</span>
         <dl>
-          {LEVELS.map((id) => (
+          {activeLevels.map((id) => (
             <div key={id} data-active={id === level}>
               <dt>{c.levels[id]}</dt>
               <dd>{records?.[id] == null ? "—" : formatTime(records[id]!)}</dd>
