@@ -109,6 +109,32 @@ function Challenge({
     if (precise) unlock(color ? "color-eye" : "scale-eye");
   }, [finished, color, precise, unlock]);
   useEffect(() => {
+    if (progress?.phase !== "adjust") return;
+    const onKey = (event: KeyboardEvent) => {
+      if (
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.key !== "Enter"
+      )
+        return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("button, a, textarea, select, [contenteditable]"))
+        return;
+      event.preventDefault();
+      setProgress((current) =>
+        current.phase !== "adjust"
+          ? current
+          : {
+              guesses: [...current.guesses, color ? hsl : [ratio]],
+              phase: "result",
+            },
+      );
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [progress?.phase, color, hsl, ratio, setProgress]);
+  useEffect(() => {
     if (!finished) return;
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
@@ -159,15 +185,7 @@ function Challenge({
         </span>
       </div>
       <h2 id="perception-title">{title}</h2>
-      <GameHelp>
-        {color
-          ? pt
-            ? "Observe a cor por cinco segundos. Depois, recrie-a de memória ajustando matiz, saturação e luminosidade. São cinco cores por dia, com até 100 pontos por rodada. Vença com média de pelo menos 70/100."
-            : "Study a color for five seconds, then recreate it from memory using hue, saturation and lightness. Five colors per day, up to 100 points each. Average at least 70/100 to win."
-          : pt
-            ? "Ajuste o tamanho da silhueta da direita até representar a proporção real entre os dois objetos. As alturas são valores típicos aproximados. São cinco pares por dia, com até 100 pontos por rodada. Vença com média de pelo menos 70/100."
-            : "Resize the right silhouette to match its real-world scale next to the reference. Heights are approximate typical values. Five pairs per day, up to 100 points each. Average at least 70/100 to win."}
-      </GameHelp>
+      <GameHelp guide={color ? "color" : "scale"} />
       {progress.phase === "ready" ? (
         <button className="button primary perception-action" onClick={next}>
           {pt ? "Começar" : "Start"}
@@ -195,6 +213,20 @@ function Challenge({
               onChange={setRatio}
             />
           )}
+          {progress.phase === "preview" ? (
+            <button
+              className="memory-replay perception-action"
+              onClick={() =>
+                setProgress((current) =>
+                  current.phase === "preview"
+                    ? { ...current, phase: "adjust" }
+                    : current,
+                )
+              }
+            >
+              {pt ? "Já memorizei" : "Ready"}
+            </button>
+          ) : null}
           {progress.phase === "adjust" ? (
             <button
               className="button primary perception-action"

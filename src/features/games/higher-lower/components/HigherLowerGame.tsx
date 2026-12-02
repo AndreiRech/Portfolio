@@ -208,6 +208,34 @@ function HigherLowerRun({
     return () => clearTimeout(timer);
   }, [game.phase, game.next?.id]);
 
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable]")) return;
+      if (game.phase === "guess") {
+        if (event.key === "ArrowUp") {
+          event.preventDefault();
+          sfx.pop();
+          dispatch({ type: "guess", guess: "higher" });
+        } else if (event.key === "ArrowDown") {
+          event.preventDefault();
+          sfx.pop();
+          dispatch({ type: "guess", guess: "lower" });
+        }
+      } else if (
+        game.phase === "reveal" &&
+        (event.key === " " || event.key === "Enter") &&
+        !target?.closest("button, a")
+      ) {
+        event.preventDefault();
+        dispatch({ type: "advance" });
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [game.phase]);
+
   // Once the count lands, the verdict hits: sound, pixels and a big banner.
   const arena = useRef<HTMLDivElement>(null);
   const [banner, setBanner] = useState<{ id: number; right: boolean } | null>(
@@ -265,11 +293,7 @@ function HigherLowerRun({
         </span>
       </div>
       <h2 id="anime-title">{copy.title}</h2>
-      <GameHelp>
-        {language === "pt"
-          ? "Compare o item seguinte com o valor mostrado. Escolha mais ou menos. Um erro encerra a sequência. Cada categoria mostra a métrica usada na comparação."
-          : "Compare the next item with the value shown. Choose higher or lower. A wrong answer ends your streak. Each category shows the metric being compared."}
-      </GameHelp>
+      <GameHelp guide="higher-lower" />
       {children}
 
       {game.current && game.next ? (
@@ -278,6 +302,11 @@ function HigherLowerRun({
           className="hl-arena"
           data-phase={game.phase}
           data-verdict={banner ? (banner.right ? "right" : "wrong") : undefined}
+          onClick={
+            game.phase === "reveal"
+              ? () => dispatch({ type: "advance" })
+              : undefined
+          }
         >
           {banner ? (
             <div
@@ -495,6 +524,32 @@ function HigherLowerDailyRun({
     return () => clearTimeout(timer);
   }, [revealing, guesses.length]);
 
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable]")) return;
+      if (!revealing && !result.finished) {
+        if (event.key === "ArrowUp") {
+          event.preventDefault();
+          guess("higher");
+        } else if (event.key === "ArrowDown") {
+          event.preventDefault();
+          guess("lower");
+        }
+      } else if (
+        revealing &&
+        (event.key === " " || event.key === "Enter") &&
+        !target?.closest("button, a")
+      ) {
+        event.preventDefault();
+        setRevealing(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
   // While a guess is revealed, and once the run ends, the last pair stays up.
   const shown =
     revealing || result.finished
@@ -540,10 +595,11 @@ function HigherLowerDailyRun({
         </span>
       </div>
       <h2 id="anime-title">{copy.title}</h2>
-      <GameHelp>{fill(c.hlDailyIntro, { target: DAILY_HL_TARGET })}</GameHelp>
+      <GameHelp guide="higher-lower-daily" />
       <div
         className="hl-arena"
         data-phase={answered ? (right ? "reveal" : "lost") : "guess"}
+        onClick={revealing ? () => setRevealing(false) : undefined}
       >
         <ItemCard
           key={`current-${current.id}`}

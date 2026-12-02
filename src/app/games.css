@@ -417,8 +417,36 @@
   font-size: 14px;
 }
 .song-results button:hover,
-.song-results button:focus-visible {
+.song-results button:focus-visible,
+.song-results button[data-active="true"] {
   background: color-mix(in srgb, var(--accent) 22%, var(--raised));
+}
+.song-volume {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.song-mute {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--muted);
+  cursor: pointer;
+}
+.song-mute:hover {
+  border-color: var(--accent);
+  color: var(--fg);
+}
+.song-volume input[type="range"] {
+  width: 112px;
+  accent-color: var(--accent);
+  cursor: pointer;
 }
 .song-results span {
   color: var(--muted);

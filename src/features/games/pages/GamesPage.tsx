@@ -1,14 +1,16 @@
 "use client";
 import dynamic from "next/dynamic";
-import { useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useSettings } from "@/shared/i18n/SettingsContext";
 import { playCopy } from "@/shared/i18n/play";
-import ArcadeHeading, {
-  DAILY_MODE_GAMES,
+import ArcadeHeading from "@/features/games/components/ArcadeHeading";
+import {
   GAME_ACTIVITIES,
+  GAME_GROUPS,
+  hasDailyMode,
   type GameActivity,
-} from "@/features/games/components/ArcadeHeading";
+} from "@/features/games/model/catalog";
 
 function LoadingGame() {
   const { language } = useSettings();
@@ -64,40 +66,70 @@ const GAMES: Record<GameActivity, React.ComponentType> = {
 };
 
 const DailyHistory = dynamic(() => import("../daily/components/DailyHistory"));
-const DAILY_ACTIVITIES = new Set<GameActivity>([
-  "termo",
-  "conexo",
-  "crossword",
-  "rarity",
-  "color",
-  "scale",
-]);
+const DAILY_ACTIVITIES = new Set<GameActivity>(GAME_GROUPS.daily);
 
 export default function Playground() {
   const params = useSearchParams();
   const router = useRouter();
+  const [fullscreen, setFullscreen] = useState(false);
+  const catalogOpenRef = useRef(false);
+
   // ASVS 2.2.1: URL input can only select a known activity.
   // Old links used "anime" for Higher or lower.
   const raw = params.get("activity");
   useEffect(() => {
     if (!raw) router.replace("/cases");
   }, [raw, router]);
+
+  useEffect(() => {
+    if (!fullscreen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (event.defaultPrevented || catalogOpenRef.current) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select")) return;
+      setFullscreen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [fullscreen]);
+
+  const toggleFullscreen = useCallback(() => {
+    setFullscreen((active) => !active);
+  }, []);
+
+  const handleCatalogOpenChange = useCallback((open: boolean) => {
+    catalogOpenRef.current = open;
+  }, []);
+
   const requested = raw === "anime" ? "higher-lower" : raw;
   const activity: GameActivity =
     GAME_ACTIVITIES.find((id) => id === requested) ?? "memory";
   const Game = GAMES[activity];
+  const showDailyHistory =
+    DAILY_ACTIVITIES.has(activity) ||
+    (hasDailyMode(activity) && params.get("mode") === "daily");
+
   if (!raw) return <LoadingGame />;
   return (
-    <section id="playground" className="playground games-page">
-      <ArcadeHeading page={activity} mode={params.get("mode") ?? "classic"} />
-      <div className="game-panel" key={activity}>
-        <Game />
+    <section
+      id="playground"
+      className="playground games-page"
+      data-fullscreen={fullscreen || undefined}
+    >
+      <ArcadeHeading
+        page={activity}
+        mode={params.get("mode") ?? "classic"}
+        fullscreen={fullscreen}
+        onToggleFullscreen={toggleFullscreen}
+        onCatalogOpenChange={handleCatalogOpenChange}
+      />
+      <div className="game-stage-scroll">
+        <div className="game-panel" key={activity}>
+          <Game />
+        </div>
+        {showDailyHistory ? <DailyHistory /> : null}
       </div>
-      {DAILY_ACTIVITIES.has(activity) ||
-      ((DAILY_MODE_GAMES as readonly string[]).includes(activity) &&
-        params.get("mode") === "daily") ? (
-        <DailyHistory />
-      ) : null}
     </section>
   );
 }

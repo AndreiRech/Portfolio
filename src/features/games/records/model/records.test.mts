@@ -50,6 +50,36 @@ test("only completed wins improve a difficulty's fastest time; slower runs and o
   assert.equal(parseBestTimes({ ...faster, hard: -1 }), null);
   assert.equal(parseBestTimes({ easy: null }), null);
 });
+
+test("custom level lists migrate legacy 3-level best times without losing records", () => {
+  const sudokuLevels = [
+    "beginner",
+    "easy",
+    "normal",
+    "hard",
+    "expert",
+    "master",
+  ] as const;
+  const legacy = { easy: 42000, normal: 91000, hard: null };
+  const migrated = parseBestTimes(legacy, sudokuLevels);
+  assert.deepEqual(migrated, {
+    beginner: null,
+    easy: 42000,
+    normal: 91000,
+    hard: null,
+    expert: null,
+    master: null,
+  });
+  const updated = recordTime(
+    migrated!,
+    "master",
+    { startedAt: 1000, finishedAt: 181000 },
+    true,
+  );
+  assert.equal(updated.master, 180000);
+  assert.equal(updated.easy, 42000);
+  assert.equal(parseBestTimes({ ...legacy, master: -5 }, sudokuLevels), null);
+});
 test("duel wins count once, losses reset the streak, and an abandoned battle cannot extend it", () => {
   let streak = finishStreak(beginStreak(freshStreak()), true);
   assert.deepEqual(streak, { current: 1, best: 1, pending: false });

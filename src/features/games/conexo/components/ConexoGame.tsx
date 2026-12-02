@@ -58,12 +58,40 @@ export default function ConexoGame() {
     null,
   );
   const [justSolved, setJustSolved] = useState<number | null>(null);
+  const [confirmReveal, setConfirmReveal] = useState(false);
 
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(null), 2000);
     return () => clearTimeout(timer);
   }, [notice]);
+
+  useEffect(() => {
+    if (!confirmReveal) return;
+    const timer = window.setTimeout(() => setConfirmReveal(false), 4000);
+    return () => clearTimeout(timer);
+  }, [confirmReveal]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable]")) return;
+      if (event.key === "Escape" && selected.length) {
+        event.preventDefault();
+        setSelected([]);
+      } else if (
+        event.key === "Enter" &&
+        selected.length === GROUP_SIZE &&
+        (!target?.closest("button") || target.closest(".conexo-word"))
+      ) {
+        event.preventDefault();
+        submit();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   if (!today || !puzzle || !state)
     return (
@@ -82,6 +110,7 @@ export default function ConexoGame() {
 
   function toggle(word: string) {
     sfx.tick();
+    setConfirmReveal(false);
     setSelected((current) =>
       current.includes(word)
         ? current.filter((item) => item !== word)
@@ -92,7 +121,8 @@ export default function ConexoGame() {
   }
 
   function submit() {
-    if (!state || !puzzle) return;
+    if (!state || !puzzle || isFinished(state)) return;
+    setConfirmReveal(false);
     const result = guessGroup(state, puzzle, selected);
     if (result.verdict === "invalid") return;
     if (result.verdict === "repeat") {
@@ -127,11 +157,7 @@ export default function ConexoGame() {
         </span>
       </div>
       <h2 id="conexo-title">{c.conexoTitle}</h2>
-      <GameHelp>
-        {language === "pt"
-          ? `Encontre quatro grupos de quatro palavras relacionadas. Selecione quatro palavras e confirme. Você tem ${MAX_ATTEMPTS} tentativas. Você pode embaralhar as palavras ou revelar a resposta.`
-          : `Find four groups of four related Portuguese words. Select four words and confirm. You have ${MAX_ATTEMPTS} attempts. You can shuffle the board or reveal the answer.`}
-      </GameHelp>
+      <GameHelp guide="conexo" />
       <PortugueseOnly />
 
       <div className="conexo-board">
@@ -217,16 +243,23 @@ export default function ConexoGame() {
             disabled={selected.length !== GROUP_SIZE}
           >
             {c.conexoSubmit}
+            {selected.length ? ` (${selected.length}/${GROUP_SIZE})` : ""}
           </button>
           <button
             className="memory-replay daily-giveup"
+            data-confirm={confirmReveal}
             onClick={() => {
+              if (!confirmReveal) {
+                setConfirmReveal(true);
+                return;
+              }
+              setConfirmReveal(false);
               setSelected([]);
               setState(giveUp(state));
             }}
           >
             <Eye size={15} aria-hidden="true" />
-            {c.dailyReveal}
+            {confirmReveal ? c.dailyRevealConfirm : c.dailyReveal}
           </button>
         </div>
       )}

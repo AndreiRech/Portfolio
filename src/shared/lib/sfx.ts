@@ -437,4 +437,73 @@ export const sfx = {
         }),
       ),
     ),
+  /** Ascending stone-break tick for each floor descended in Rarity. */
+  digStep: (step: number, intense = false) =>
+    play((ctx) => {
+      const base = 240 + Math.min(10, Math.max(0, step)) * 58;
+      tone(ctx, {
+        frequency: base,
+        to: base * (intense ? 1.25 : 0.85),
+        type: intense ? "triangle" : "square",
+        duration: intense ? 0.09 : 0.06,
+        volume: intense ? 0.28 : 0.2,
+        attack: 0.002,
+      });
+      hiss(ctx, {
+        duration: 0.045,
+        volume: intense ? 0.35 : 0.22,
+        filter: "bandpass",
+        frequency: intense ? 2400 : 1400,
+        q: 1.4,
+      });
+    }),
+  /** Crossing into a deeper biome or unlocking a relic. */
+  biomeBreak: () =>
+    play((ctx) => {
+      hiss(ctx, {
+        duration: 0.22,
+        volume: 0.42,
+        filter: "lowpass",
+        frequency: 1600,
+        to: 320,
+      });
+      [440, 659, 880].forEach((frequency, index) =>
+        tone(ctx, {
+          frequency,
+          type: "triangle",
+          start: index * 0.055,
+          duration: 0.28,
+          volume: 0.28,
+        }),
+      );
+    }),
+  /** Heavy meteor touchdown for a 10-point legendary answer. */
+  meteorImpact: () =>
+    play((ctx) => {
+      tone(ctx, {
+        frequency: 150,
+        to: 42,
+        type: "sine",
+        duration: 0.42,
+        volume: 0.55,
+        attack: 0.002,
+      });
+      hiss(ctx, {
+        duration: 0.38,
+        volume: 0.48,
+        filter: "bandpass",
+        frequency: 1900,
+        to: 280,
+        q: 0.9,
+      });
+      [523, 659, 784, 1046, 1568].forEach((frequency, index) =>
+        tone(ctx, {
+          frequency,
+          type: index === 4 ? "triangle" : "square",
+          start: 0.08 + index * 0.065,
+          duration: index === 4 ? 0.65 : 0.22,
+          volume: 0.32,
+        }),
+      );
+    }),
 };

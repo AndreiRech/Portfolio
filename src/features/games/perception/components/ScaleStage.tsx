@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Minus, Plus } from "lucide-react";
 import Silhouette, { aspectOf } from "./Silhouette";
 import type { ObjectSize } from "../model/perception";
@@ -17,6 +18,27 @@ export default function ScaleStage({
   result,
   onChange,
 }: Props) {
+  useEffect(() => {
+    if (result) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const el = event.target as HTMLElement | null;
+      if (el?.closest("input, textarea, select, [contenteditable]")) return;
+      if (event.key === "ArrowLeft" || event.key === "-") {
+        event.preventDefault();
+        onChange(Math.min(8, Math.max(0.125, ratio / 1.08)));
+      } else if (
+        event.key === "ArrowRight" ||
+        event.key === "+" ||
+        event.key === "="
+      ) {
+        event.preventDefault();
+        onChange(Math.min(8, Math.max(0.125, ratio * 1.08)));
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [result, ratio, onChange]);
   const actual = target.meters / reference.meters;
   // Keep wide silhouettes and the revealed outline inside their own half.
   const maxRatio = Math.max(ratio, result ? actual : 0);

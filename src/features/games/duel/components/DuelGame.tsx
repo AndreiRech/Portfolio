@@ -167,6 +167,37 @@ export default function DuelGame() {
   });
 
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  useEffect(() => {
+    if (!battle) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable]")) return;
+      if (step === "choose" && /^[1-4]$/.test(event.key)) {
+        const move = MOVES[Number(event.key) - 1];
+        if (move && canUse(battle.player, move)) {
+          event.preventDefault();
+          choose(move);
+        }
+      } else if (
+        (event.key === " " || event.key === "Enter") &&
+        !target?.closest("button, a") &&
+        (step === "throw" || (step === "damage" && check?.side === "player"))
+      ) {
+        event.preventDefault();
+        if (step === "throw") {
+          sfx.whoosh();
+          setStep("rolling");
+          setRoll({ value: rollD20(), id: ++counter.current, direction: 1 });
+        } else {
+          sfx.whoosh();
+          throwDamage(1);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
   const later = (ms: number, action: () => void) => {
     timers.current.push(setTimeout(action, reduced ? Math.min(ms, 150) : ms));
   };
@@ -556,11 +587,7 @@ export default function DuelGame() {
       >
         <Image src="/collectibles/case.svg" width={220} height={165} alt="" />
         <h2 id="duel-title">{c.duelNeedPet}</h2>
-        <GameHelp>
-          {language === "pt"
-            ? "Libere um companheiro nas caixas e selecione-o para enfrentar um monstro. Escolha atacar, defender, curar ou usar uma habilidade e role os dados para resolver o turno."
-            : "Unlock a companion in Cases, then select it to face a monster. Choose attack, defend, heal or a special ability and roll the dice to resolve each turn."}
-        </GameHelp>
+        <GameHelp guide="duel" />
         <p>{c.duelNeedPetHint}</p>
         <Link href="/cases" className="button primary">
           {copy.boxAction}
@@ -576,7 +603,7 @@ export default function DuelGame() {
           <span className="pixel-label">{c.duelLabel}</span>
         </div>
         <h2 id="duel-title">{c.duelTitle}</h2>
-        <GameHelp>{c.duelIntro}</GameHelp>
+        <GameHelp guide="duel" />
         <p className="duel-streak">
           {c.duelStreak} <b>{streak?.current ?? 0}</b>
           <span>
@@ -724,7 +751,7 @@ export default function DuelGame() {
       <h2 id="duel-title" className="sr-only">
         {petName} vs {enemyName}
       </h2>
-      <GameHelp>{c.duelIntro}</GameHelp>
+      <GameHelp guide="duel" />
       <p className="duel-streak" role="status">
         {c.duelStreak} <b>{streak?.current ?? 0}</b>
         <span>

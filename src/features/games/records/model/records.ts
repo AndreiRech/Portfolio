@@ -39,34 +39,56 @@ export function formatTime(ms: number): string {
   const seconds = Math.max(0, Math.floor(ms / 1000));
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
-export type BestTimes = Record<Level, number | null>;
-export const freshBestTimes = (): BestTimes => ({
-  easy: null,
-  normal: null,
-  hard: null,
-});
-export function parseBestTimes(value: unknown): BestTimes | null {
-  if (!value || typeof value !== "object") return null;
-  const times = value as BestTimes;
-  // ASVS 2.2.1: persisted records accept only known levels and bounded durations.
-  if (
-    !LEVELS.every(
-      (level) =>
-        times[level] === null ||
-        (Number.isSafeInteger(times[level]) &&
-          times[level]! > 0 &&
-          times[level]! <= 31_536_000_000),
-    )
-  )
-    return null;
-  return { easy: times.easy, normal: times.normal, hard: times.hard };
+export type BestTimes<L extends string = Level> = Record<L, number | null>;
+export function freshBestTimes(): BestTimes<Level>;
+export function freshBestTimes<L extends string>(
+  levels: readonly L[],
+): BestTimes<L>;
+export function freshBestTimes(
+  levels: readonly string[] = LEVELS,
+): BestTimes<string> {
+  return Object.fromEntries(levels.map((level) => [level, null]));
 }
-export function recordTime(
-  times: BestTimes,
-  level: Level,
+const validBest = (time: unknown): time is number | null =>
+  time === null ||
+  (Number.isSafeInteger(time) &&
+    Number(time) > 0 &&
+    Number(time) <= 31_536_000_000);
+
+export function parseBestTimes(value: unknown): BestTimes<Level> | null;
+export function parseBestTimes<L extends string>(
+  value: unknown,
+  levels: readonly L[],
+): BestTimes<L> | null;
+export function parseBestTimes(
+  value: unknown,
+  levels: readonly string[] = LEVELS,
+): BestTimes<string> | null {
+  if (!value || typeof value !== "object") return null;
+  const times = value as Record<string, unknown>;
+  const required = LEVELS.filter((level) => levels.includes(level));
+  // ASVS 2.2.1: persisted records accept only known levels and bounded durations.
+  // Legacy 3-level records migrate by filling newly added difficulties with null.
+  if (!required.every((level) => level in times && validBest(times[level])))
+    return null;
+  const result: BestTimes<string> = {};
+  for (const level of levels) {
+    if (times[level] === undefined) {
+      result[level] = null;
+    } else if (validBest(times[level])) {
+      result[level] = times[level];
+    } else {
+      return null;
+    }
+  }
+  return result;
+}
+export function recordTime<L extends string>(
+  times: BestTimes<L>,
+  level: NoInfer<L>,
   clock: RunClock | null,
   won: boolean,
-): BestTimes {
+): BestTimes<L> {
   if (!won || !clock || clock.startedAt === null || clock.finishedAt === null)
     return times;
   const duration = elapsedTime(clock, clock.finishedAt);

@@ -2,119 +2,237 @@
 import { useEffect, useRef } from "react";
 import { useReducedMotion } from "@/shared/ui/useReducedMotion";
 import { FACES_LEFT } from "@/features/companions/data/petSprites";
+import { biomeOf, type Biome } from "../model/descent";
 import {
-  LIFT_PX,
-  RUN_PX,
-  breathe,
-  helmetAt,
-  type HelmetState,
-} from "../model/descent";
-import {
-  CAM_X,
-  FLOOR_Y,
-  SCENE_H,
-  SCENE_W,
-  STEPS_PER_FLOOR,
-  paintSlime,
-  paintSprite,
-  paintVignette,
-  paintWorld,
-} from "./paintDungeon";
+  expeditionAt,
+  motionProfile,
+  totalExpeditionSeconds,
+  type MotionTier,
+} from "../model/expedition";
+import { SCENE_H, SCENE_W, paintExpeditionScene } from "./paintDungeon";
 
-const BLINK_EVERY = 2.2;
-const BLINK_FOR = 0.13;
+type DungeonSceneProps = {
+  from: number;
+  to: number;
+  companion: string | null;
+  floorLabel: string;
+  biomeNames: Record<Biome, string>;
+  motionNames: Record<MotionTier, string>;
+  zoneReachedTemplate: string;
+  /** Increment when starting a fresh reveal animation. */
+  runId?: number;
+  /** Increment to immediately settle the current animation. */
+  skipSignal?: number;
+  onStep?: (
+    shownPoints: number,
+    floor: number,
+    totalPoints: number,
+    biome: Biome,
+  ) => void;
+  onBiomeCross?: (biome: Biome) => void;
+  onComplete?: (totalPoints: number) => void;
+};
 
 /**
- * The character hops down from floor `from` to floor `to`, one hop per floor,
- * after `delay` seconds dimmed. `companion` null means the miner slime. The
- * canvas, the HUD and the dimming are driven directly from the animation
- * frame, so the loop never re-renders React.
+ * Live vertical excavation canvas for Raridade.
+ * Drives canvas drawing and HUD counters directly in requestAnimationFrame
+ * so React only updates on integer floor ticks and completion.
  */
 export default function DungeonScene({
   from,
   to,
   companion,
-  delay,
   floorLabel,
-}: {
-  from: number;
-  to: number;
-  companion: string | null;
-  delay: number;
-  floorLabel: string;
-}) {
-  const scene = useRef<HTMLDivElement>(null);
+  biomeNames,
+  motionNames,
+  zoneReachedTemplate,
+  runId = 0,
+  skipSignal = 0,
+  onStep,
+  onBiomeCross,
+  onComplete,
+}: DungeonSceneProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const hud = useRef<HTMLSpanElement>(null);
+  const hudFloor = useRef<HTMLSpanElement>(null);
+  const hudDelta = useRef<HTMLSpanElement>(null);
+  const hudBanner = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
+
+  const callbacksRef = useRef({ onStep, onBiomeCross, onComplete });
+  const copyRef = useRef({
+    floorLabel,
+    biomeNames,
+    motionNames,
+    zoneReachedTemplate,
+  });
+  useEffect(() => {
+    callbacksRef.current = { onStep, onBiomeCross, onComplete };
+    copyRef.current = {
+      floorLabel,
+      biomeNames,
+      motionNames,
+      zoneReachedTemplate,
+    };
+  }, [
+    onStep,
+    onBiomeCross,
+    onComplete,
+    floorLabel,
+    biomeNames,
+    motionNames,
+    zoneReachedTemplate,
+  ]);
+
+  const skipRef = useRef(skipSignal);
 
   useEffect(() => {
     const ctx = canvas.current?.getContext("2d");
-    if (!ctx || !scene.current || !hud.current) return;
-    const root = scene.current;
-    const label = hud.current;
-    const floors = Math.max(0, to - from);
-    let shown = -1;
-    const paint = (clock: number, seconds: number) => {
-      const helmet: HelmetState = reduced
-        ? {
-            body: { ...breathe(0), hop: floors, x: floors * RUN_PX, y: 0 },
-            press: 0,
-            lifted: 0,
-          }
-        : helmetAt(seconds, floors, clock);
-      const depth = from + helmet.body.x / RUN_PX;
-      ctx.clearRect(0, 0, SCENE_W, SCENE_H);
-      paintWorld(ctx, depth * STEPS_PER_FLOOR, reduced ? 0 : clock);
-      // Feet stand on the outline row just above the step's lit edge.
-      const feet = FLOOR_Y - 1 - Math.round(helmet.body.lift * LIFT_PX);
-      const blink =
-        !reduced && !helmet.body.air && clock % BLINK_EVERY < BLINK_FOR;
-      if (companion)
-        paintSprite(
-          ctx,
-          companion,
-          helmet.body.air ? "walkA" : blink ? "blink" : "idle",
-          CAM_X,
-          feet,
-          FACES_LEFT.has(companion),
-        );
-      else paintSlime(ctx, CAM_X, feet, helmet, { blink, beam: true });
-      paintVignette(ctx);
-      const floor = Math.floor(depth);
-      if (floor !== shown)
-        label.textContent = `${floorLabel} ${(shown = floor)}`;
+    if (!ctx) return;
+
+    const points = Math.max(0, to - from);
+    const profile = motionProfile(points);
+    const total = totalExpeditionSeconds(points);
+    const facesLeft = companion ? FACES_LEFT.has(companion) : false;
+
+    let lastFloor = from;
+    let lastBiome = biomeOf(from);
+    let completed = points === 0;
+    let bannerUntil = 0;
+
+    const updateHud = (
+      floor: number,
+      biome: Biome,
+      shownPoints: number,
+      phase: string,
+      clock: number,
+    ) => {
+      const labels = copyRef.current;
+      if (hudFloor.current) {
+        hudFloor.current.textContent = `${labels.floorLabel} ${floor} · ${labels.biomeNames[biome]}`;
+      }
+      if (hudDelta.current) {
+        if (points > 0 && phase !== "idle") {
+          hudDelta.current.dataset.visible = "true";
+          hudDelta.current.dataset.tier = profile.tier;
+          hudDelta.current.textContent =
+            shownPoints > 0
+              ? `+${shownPoints} · ${labels.motionNames[profile.tier]}`
+              : labels.motionNames[profile.tier];
+        } else {
+          hudDelta.current.dataset.visible = "false";
+        }
+      }
+      if (hudBanner.current) {
+        hudBanner.current.dataset.visible =
+          clock < bannerUntil ? "true" : "false";
+      }
     };
-    if (reduced) {
-      root.dataset.dim = "false";
-      paint(0, 0);
+
+    if (reduced || skipSignal > skipRef.current) {
+      skipRef.current = skipSignal;
+      const finalFrame = expeditionAt(total + 1, from, to);
+      paintExpeditionScene(
+        ctx,
+        finalFrame,
+        0,
+        points,
+        companion,
+        facesLeft,
+        true,
+      );
+      updateHud(to, biomeOf(to), points, "done", 99);
+      if (points > 0) {
+        callbacksRef.current.onStep?.(points, to, points, biomeOf(to));
+        callbacksRef.current.onComplete?.(points);
+      }
       return;
     }
-    root.dataset.dim = String(delay > 0);
-    let frame = 0;
+
+    let raf = 0;
     let start: number | null = null;
     const loop = (now: number) => {
       start ??= now;
       const clock = (now - start) / 1000;
-      paint(clock, clock - delay);
-      if (clock >= delay && root.dataset.dim === "true")
-        root.dataset.dim = "false";
-      frame = requestAnimationFrame(loop);
+      const frame = expeditionAt(clock, from, to);
+      paintExpeditionScene(
+        ctx,
+        frame,
+        clock,
+        points,
+        companion,
+        facesLeft,
+        false,
+      );
+
+      if (points > 0 && frame.floor > lastFloor) {
+        lastFloor = frame.floor;
+        const b = biomeOf(frame.floor);
+        if (b !== lastBiome) {
+          lastBiome = b;
+          bannerUntil = clock + 1.5;
+          if (hudBanner.current) {
+            hudBanner.current.textContent =
+              copyRef.current.zoneReachedTemplate.replace(
+                "{biome}",
+                copyRef.current.biomeNames[b],
+              );
+          }
+          callbacksRef.current.onBiomeCross?.(b);
+        }
+        callbacksRef.current.onStep?.(
+          frame.shownPoints,
+          frame.floor,
+          points,
+          b,
+        );
+      }
+
+      if (!completed && frame.done) {
+        completed = true;
+        callbacksRef.current.onStep?.(points, to, points, biomeOf(to));
+        callbacksRef.current.onComplete?.(points);
+      }
+
+      updateHud(
+        frame.floor,
+        frame.biome,
+        frame.shownPoints,
+        frame.phase,
+        clock,
+      );
+      raf = requestAnimationFrame(loop);
     };
-    frame = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(frame);
-  }, [from, to, companion, delay, reduced, floorLabel]);
+
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [from, to, companion, runId, skipSignal, reduced]);
 
   return (
-    <div className="dungeon-scene" ref={scene} data-dim={delay > 0}>
+    <div
+      className="dungeon-scene"
+      data-tier={to > from ? motionProfile(to - from).tier : undefined}
+    >
       <canvas
         ref={canvas}
         width={SCENE_W}
         height={SCENE_H}
         aria-hidden="true"
       />
-      {/* A single text child: React writes it with textContent, like the loop. */}
-      <span className="dungeon-hud" ref={hud}>{`${floorLabel} ${from}`}</span>
+      <span className="dungeon-hud" ref={hudFloor}>
+        {`${floorLabel} ${from} · ${biomeNames[biomeOf(from)]}`}
+      </span>
+      <span
+        className="dungeon-delta"
+        ref={hudDelta}
+        data-visible="false"
+        aria-hidden="true"
+      />
+      <div
+        className="dungeon-zone-banner"
+        ref={hudBanner}
+        data-visible="false"
+        aria-hidden="true"
+      />
     </div>
   );
 }

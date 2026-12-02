@@ -4,6 +4,7 @@ import { parseBank } from "./rarity.ts";
 import {
   ROUND_MS,
   beginRound,
+  claimExpeditionReward,
   expireRound,
   freshTimedRarity,
   parseTimedRarity,
@@ -56,6 +57,14 @@ test("all five timeout outcomes end the day, malformed clocks are rejected", () 
   );
   assert.equal(
     parseTimedRarity({ ...freshTimedRarity(), deadline: "20000" }),
+    null,
+  );
+  const claimed = claimExpeditionReward(state, "dragon");
+  assert.equal(claimed.claimedReward, "dragon");
+  assert.deepEqual(parseTimedRarity(claimed), claimed);
+  assert.equal(claimExpeditionReward(claimed, "cat").claimedReward, "dragon");
+  assert.equal(
+    parseTimedRarity({ ...state, claimedReward: "not-a-reward" }),
     null,
   );
 });

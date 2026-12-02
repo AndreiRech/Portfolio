@@ -1,10 +1,11 @@
 "use client";
-import { useMemo, useRef, useState } from "react";
-import { Eye, SpellCheck } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, Eye, SpellCheck } from "lucide-react";
 import GameHelp from "../../components/GameHelp";
 import { useSettings } from "@/shared/i18n/SettingsContext";
 import { playCopy } from "@/shared/i18n/play";
 import { sfx } from "@/shared/lib/sfx";
+import { useReducedMotion } from "@/shared/ui/useReducedMotion";
 import { CLUES } from "@/features/games/crossword/data/clues";
 import {
   useDailyProgress,
@@ -42,6 +43,7 @@ const at = (row: number, col: number) => row * SIZE + col;
 export default function CrosswordGame() {
   const { language } = useSettings();
   const c = playCopy[language];
+  const reduced = useReducedMotion();
   const today = useToday();
   const puzzle = useMemo(
     () => (today ? buildCrossword(CLUES, today.number, 20) : null),
@@ -60,7 +62,9 @@ export default function CrosswordGame() {
   } | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [checked, setChecked] = useState<Set<number>>(new Set());
+  const [confirmReveal, setConfirmReveal] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const clueButtons = useRef<Map<string, HTMLButtonElement>>(new Map());
 
   // Which words pass through each cell, for highlighting and clue lookup.
   const owners = useMemo(() => {
@@ -85,6 +89,28 @@ export default function CrosswordGame() {
       : null,
   );
 
+  useEffect(() => {
+    if (!confirmReveal) return;
+    const timer = window.setTimeout(() => setConfirmReveal(false), 4000);
+    return () => clearTimeout(timer);
+  }, [confirmReveal]);
+
+  const activeWord = cursor
+    ? (owners
+        .get(at(cursor.row, cursor.col))
+        ?.find((word) => word.direction === cursor.direction) ??
+      owners.get(at(cursor.row, cursor.col))?.[0])
+    : undefined;
+
+  useEffect(() => {
+    if (!activeWord) return;
+    const key = `${activeWord.direction}-${activeWord.number}`;
+    clueButtons.current.get(key)?.scrollIntoView({
+      block: "nearest",
+      behavior: reduced ? "auto" : "smooth",
+    });
+  }, [activeWord, reduced]);
+
   if (!today || !puzzle || !state)
     return (
       <div className="game-loading" role="status">
@@ -99,12 +125,6 @@ export default function CrosswordGame() {
     ? puzzle.cells.flat().map((letter) => letter ?? "")
     : state.entries;
 
-  const activeWord = cursor
-    ? (owners
-        .get(at(cursor.row, cursor.col))
-        ?.find((word) => word.direction === cursor.direction) ??
-      owners.get(at(cursor.row, cursor.col))?.[0])
-    : undefined;
   const activeCells = new Set(
     activeWord
       ? wordCells(activeWord).map((cell) => at(cell.row, cell.col))
@@ -186,6 +206,7 @@ export default function CrosswordGame() {
 
   function write(letter: string) {
     if (!cursor || done || !state) return;
+    setConfirmReveal(false);
     const key = at(cursor.row, cursor.col);
     const next = [...state.entries];
     next[key] = letter;
@@ -199,7 +220,19 @@ export default function CrosswordGame() {
     });
     if (letter) {
       sfx.tick();
-      moveWithin(1);
+      if (activeWord) {
+        const cells = wordCells(activeWord);
+        const index = cells.findIndex(
+          (cell) => cell.row === cursor.row && cell.col === cursor.col,
+        );
+        // Skip already-filled crossing cells unless every remaining square is filled.
+        const nextEmpty = cells
+          .slice(index + 1)
+          .find((cell) => !next[at(cell.row, cell.col)]);
+        const targetCell = nextEmpty ?? cells[index + 1];
+        if (targetCell)
+          setCursor({ ...targetCell, direction: activeWord.direction });
+      }
     }
   }
 
@@ -277,6 +310,11 @@ export default function CrosswordGame() {
         {words.map((word) => (
           <li key={`${word.direction}-${word.number}`}>
             <button
+              ref={(node) => {
+                const clueKey = `${word.direction}-${word.number}`;
+                if (node) clueButtons.current.set(clueKey, node);
+                else clueButtons.current.delete(clueKey);
+              }}
               onClick={() => select(word)}
               aria-current={word === activeWord ? "true" : undefined}
               data-done={wordCells(word).every(
@@ -308,42 +346,57 @@ export default function CrosswordGame() {
         </span>
       </div>
       <h2 id="cw-title">{c.cwTitle}</h2>
-      <GameHelp>
-        {language === "pt"
-          ? `Selecione uma pista e preencha a palavra na grade. Use as setas para navegar e Tab para trocar de pista. Conferir mostra as letras certas e erradas; você tem ${MAX_CHECKS} conferências. Revelar encerra o desafio.`
-          : `Select a clue and fill in the Portuguese word. Use arrows to navigate and Tab to change clues. Check marks correct and incorrect letters; you have ${MAX_CHECKS} checks. Revealing ends the puzzle.`}
-      </GameHelp>
+      <GameHelp guide="crossword" />
       <PortugueseOnly />
 
       <div className="cw-layout">
         <div className="cw-play">
-          <p
-            className="cw-current"
-            aria-live="polite"
-            data-done={Boolean(
-              activeWord &&
-              wordCells(activeWord).every(
-                (cell) => entries[at(cell.row, cell.col)],
-              ),
-            )}
-          >
-            {activeWord ? (
-              <>
-                <b>
-                  {`${activeWord.number}\u00a0${
-                    activeWord.direction === "across"
-                      ? c.cwAcrossShort
-                      : c.cwDownShort
-                  }`}
-                </b>
-                <span>
-                  {activeWord.clue} <small>({activeWord.answer.length})</small>
-                </span>
-              </>
-            ) : (
-              c.cwPick
-            )}
-          </p>
+          <div className="cw-current-bar">
+            <button
+              type="button"
+              className="cw-nav-btn"
+              aria-label={c.cwPrevClue}
+              onClick={() => nextWord(-1)}
+            >
+              <ChevronLeft size={18} aria-hidden="true" />
+            </button>
+            <p
+              className="cw-current"
+              aria-live="polite"
+              data-done={Boolean(
+                activeWord &&
+                wordCells(activeWord).every(
+                  (cell) => entries[at(cell.row, cell.col)],
+                ),
+              )}
+            >
+              {activeWord ? (
+                <>
+                  <b>
+                    {`${activeWord.number}\u00a0${
+                      activeWord.direction === "across"
+                        ? c.cwAcrossShort
+                        : c.cwDownShort
+                    }`}
+                  </b>
+                  <span>
+                    {activeWord.clue}{" "}
+                    <small>({activeWord.answer.length})</small>
+                  </span>
+                </>
+              ) : (
+                c.cwPick
+              )}
+            </p>
+            <button
+              type="button"
+              className="cw-nav-btn"
+              aria-label={c.cwNextClue}
+              onClick={() => nextWord(1)}
+            >
+              <ChevronRight size={18} aria-hidden="true" />
+            </button>
+          </div>
           <div
             className="cw-grid"
             role="grid"
@@ -444,10 +497,18 @@ export default function CrosswordGame() {
               </button>
               <button
                 className="memory-replay daily-giveup"
-                onClick={() => setState({ ...state, revealed: true })}
+                data-confirm={confirmReveal}
+                onClick={() => {
+                  if (!confirmReveal) {
+                    setConfirmReveal(true);
+                    return;
+                  }
+                  setConfirmReveal(false);
+                  setState({ ...state, revealed: true });
+                }}
               >
                 <Eye size={15} aria-hidden="true" />
-                {c.dailyReveal}
+                {confirmReveal ? c.dailyRevealConfirm : c.dailyReveal}
               </button>
             </div>
           )}

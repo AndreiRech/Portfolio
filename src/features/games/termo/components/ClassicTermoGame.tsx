@@ -202,11 +202,7 @@ export default function ClassicTermoGame() {
       </div>
       <h2 id="termo-title">{c.termoTitle}</h2>
       <PortugueseOnly />
-      <GameHelp>
-        {language === "pt"
-          ? "Descubra a palavra de cinco letras em seis tentativas. Verde indica a posição certa, amarelo indica outra posição e preto indica uma letra ausente. Acentos são opcionais."
-          : "Find the five-letter Portuguese word in six tries. Green means the right position, yellow means another position, and black means an absent letter. Accents are optional."}
-      </GameHelp>
+      <GameHelp guide="termo-classic" />
 
       <div className="termo-board" role="grid" aria-label={c.termoBoard}>
         {Array.from({ length: MAX_GUESSES }, (_, row) => {
