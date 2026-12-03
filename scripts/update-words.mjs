@@ -15,17 +15,20 @@ async function download(name) {
 const [lexicon, conjugations, icf] = await Promise.all(
   ["lexico", "conjugações", "icf"].map(download),
 );
-const lists = buildWordLists({
-  lexicon: lexicon.split("\n").map((word) => word.trim()),
-  conjugations: conjugations.split(/[\s,]+/),
-  frequency: new Map(
-    icf
-      .split("\n")
-      .map((line) => line.split(","))
-      .filter((pair) => pair.length === 2)
-      .map(([word, score]) => [word, Number(score)]),
-  ),
-});
+const lists = buildWordLists(
+  {
+    lexicon: lexicon.split("\n").map((word) => word.trim()),
+    conjugations: conjugations.split(/[\s,]+/),
+    frequency: new Map(
+      icf
+        .split("\n")
+        .map((line) => line.split(","))
+        .filter((pair) => pair.length === 2)
+        .map(([word, score]) => [word, Number(score)]),
+    ),
+  },
+  1500,
+);
 if (lists.answers.length < 500)
   throw new Error("Too few answers; upstream changed.");
 await writeFile(

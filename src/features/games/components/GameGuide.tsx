@@ -928,8 +928,8 @@ export default function GameGuide({ id }: { id: GameGuideId }) {
         <div className="game-guide">
           <p className="guide-lead">
             {pt
-              ? "Você recebe 5 temas e 20 segundos por rodada para dar uma resposta válida. Quanto menos óbvia for sua escolha no banco local, mais pontos (1 a 10) você ganha e mais fundo escava até o andar 50."
-              : "Face 5 daily themes with 20 seconds per round to name one valid answer. Less obvious picks score more points (1 to 10) and drill deeper down to floor 50."}
+              ? "Você recebe 5 temas e 20 segundos por rodada para dar uma resposta válida. Quanto menos óbvia for sua escolha no banco local, mais pontos (1 a 30) você ganha e mais fundo escava até o andar 50. Só uma resposta por tema vale 30: a mais improvável de todas."
+              : "Face 5 daily themes with 20 seconds per round to name one valid answer. Less obvious picks score more points (1 to 30) and drill deeper down to floor 50. Only one answer per theme is worth 30: the most improbable of all."}
           </p>
 
           <GuideExample
@@ -943,25 +943,25 @@ export default function GameGuide({ id }: { id: GameGuideId }) {
                 <div className="guide-rarity-row">
                   <strong>Cachorro</strong>
                   <span className="guide-badge" data-mark="neutral">
-                    +1 · {pt ? "Comum" : "Common"}
+                    +2 · {pt ? "Comum" : "Common"}
                   </span>
                 </div>
                 <div className="guide-rarity-row">
                   <strong>Tamanduá</strong>
                   <span className="guide-badge" data-mark="place">
-                    +5 · {pt ? "Incomum" : "Uncommon"}
+                    +13 · {pt ? "Incomum" : "Uncommon"}
                   </span>
                 </div>
                 <div className="guide-rarity-row">
                   <strong>Narval</strong>
                   <span className="guide-badge" data-mark="right">
-                    +8 · {pt ? "Rara" : "Rare"}
+                    +23 · {pt ? "Rara" : "Rare"}
                   </span>
                 </div>
                 <div className="guide-rarity-row">
                   <strong>Ornitorrinco</strong>
                   <span className="guide-badge" data-mark="lie">
-                    +10 · {pt ? "Raríssima" : "Legendary"}
+                    +30 · {pt ? "Raríssima" : "Legendary"}
                   </span>
                 </div>
               </div>

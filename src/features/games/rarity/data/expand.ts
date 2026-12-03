@@ -83,7 +83,8 @@ export function expandThemes(bank: Theme[]): Theme[] {
     "Cores de cabelo": ["Chanel", "Ombré", "Luzes", "Mechas", "Balayage"],
   };
   for (const [name, names] of Object.entries(remove)) {
-    const theme = byName.get(name)!;
+    const theme = byName.get(name);
+    if (!theme) continue;
     const excluded = new Set(names.map(answerKey));
     theme.answers = theme.answers.filter(
       (answer) => !excluded.has(answerKey(answer.name)),

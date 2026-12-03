@@ -1,5 +1,5 @@
 /**
- * Descida na masmorra: each Raridade point is one floor. The companion (or the
+ * Descida na masmorra: every three Raridade points are one floor. The companion (or the
  * miner slime) hops one floor per hop, and every pose is a pure function of
  * time so the scene can be drawn at any instant without stored state.
  */
@@ -8,7 +8,7 @@ import {
   canUseCompanion,
   type Collection,
 } from "../../../collectibles/model/collection.ts";
-import { totalPoints, type RarityState } from "./rarity.ts";
+import { floorsFor, totalFloors, type RarityState } from "./rarity.ts";
 
 export const FLOORS = 50;
 export const HOP_SECONDS = 0.42;
@@ -124,9 +124,9 @@ export function helmetAt(
   };
 }
 
-export const depthAfter = (state: RarityState) => totalPoints(state);
+export const depthAfter = (state: RarityState) => totalFloors(state);
 export const depthBefore = (state: RarityState) =>
-  totalPoints(state) - (state.rounds.at(-1)?.points ?? 0);
+  totalFloors(state) - floorsFor(state.rounds.at(-1)?.points ?? 0);
 
 /** Visiting companion, then the equipped one, then the rarest owned. */
 export function pickCompanion(
