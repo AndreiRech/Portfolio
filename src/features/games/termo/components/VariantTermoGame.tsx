@@ -489,6 +489,7 @@ export default function VariantTermoGame({
             <div className="termo-keys" key={row}>
               {index === 2 ? (
                 <button
+                  type="button"
                   className="termo-key termo-wide"
                   onClick={() => press("enter")}
                   aria-label={c.termoEnter}
@@ -498,6 +499,7 @@ export default function VariantTermoGame({
               ) : null}
               {[...row].map((letter) => (
                 <button
+                  type="button"
                   className="termo-key"
                   key={letter}
                   onClick={() => press(letter)}
@@ -517,11 +519,12 @@ export default function VariantTermoGame({
               ))}
               {index === 1 ? (
                 <button
+                  type="button"
                   className="termo-key"
                   onClick={() => press("backspace")}
                   aria-label={c.termoDelete}
                 >
-                  <Delete size={18} />
+                  <Delete size={18} aria-hidden="true" />
                 </button>
               ) : null}
             </div>

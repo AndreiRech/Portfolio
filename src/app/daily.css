@@ -261,6 +261,9 @@ button.termo-tile {
   color: var(--fg);
   font: 400 16px/1 var(--font-heading);
   text-transform: uppercase;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
 }
 .termo-key:hover {
   background: color-mix(in srgb, var(--raised) 80%, var(--fg));
@@ -407,6 +410,9 @@ button.termo-tile {
   background: var(--bg);
   color: var(--fg);
   font: 400 calc(var(--cell) * 0.5) / 1 var(--font-heading);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
 }
 .cw-cell.cw-empty {
   border-color: transparent;
@@ -622,12 +628,46 @@ button.termo-tile {
   .conexo-group {
     min-height: 64px;
   }
+  .termo-keyboard {
+    width: 100%;
+    gap: 7px;
+  }
+  .termo-keys {
+    gap: 3px;
+  }
   .termo-key {
-    height: 48px;
-    font-size: 14px;
+    height: 56px;
+    max-width: 52px;
+    font-size: 18px;
+  }
+  .termo-key svg {
+    width: 20px;
+    height: 20px;
   }
   .termo-key.termo-wide {
-    font-size: 11px;
+    flex-grow: 1.75;
+    min-width: 56px;
+    max-width: 84px;
+    padding-inline: 4px;
+    font-size: 13px;
+  }
+  .cw-play {
+    width: 100%;
+    min-width: 0;
+  }
+  .cw-grid {
+    width: min(100%, 484px);
+    grid-template-columns: repeat(var(--size), minmax(0, 1fr));
+  }
+  .cw-cell {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    padding-top: 3px;
+    font-size: clamp(16px, 4.6vw, 22px);
+  }
+  .cw-cell i {
+    font-size: clamp(8px, 2.2vw, 10px);
   }
   .sudoku-pad {
     gap: 4px;
@@ -1405,7 +1445,14 @@ button.termo-tile {
 }
 @media (max-width: 640px) {
   .game-panel .termo-variant {
-    padding-inline: 12px;
+    padding-inline: 6px;
+  }
+  .termo-key:has(.termo-key-hints) {
+    padding-bottom: 8px;
+  }
+  .termo-key-hints {
+    bottom: 4px;
+    inset-inline: 3px;
   }
   .termo-multi {
     gap: 12px;
