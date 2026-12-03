@@ -60,9 +60,9 @@ test("the helmet stays on the head", () => {
 test("depth accumulates points and ignores skips", () => {
   const state = {
     rounds: [
-      { answer: "a", points: 3 },
+      { answer: "a", points: 9 },
       { answer: null, points: 0 },
-      { answer: "b", points: 7 },
+      { answer: "b", points: 21 },
     ],
   };
   assert.equal(depthAfter(state), 10);

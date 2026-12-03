@@ -1,10 +1,12 @@
 import { expandThemes } from "./expand.ts";
+import { rescaleThemes } from "./scale.ts";
+import { NEW_THEMES } from "./new/index.ts";
 import { parseBank } from "../model/rarity.ts";
 
 /**
  * Theme bank for the daily Raridade. One line per theme:
  * "Theme | answer:points, …", where points go from 1 (the answer everyone
- * gives) to 10 (the one almost nobody remembers). Alternative spellings of
+ * gives) to 10 (the one almost nobody remembers); `scale.ts` stretches them to 1–30. Alternative spellings of
  * the same answer are separated by "|"; the first one is shown.
  */
 const BANK = `
@@ -119,6 +121,16 @@ Pedras e minerais | Quartzo:1, Diamante:2, Rubi:2, Esmeralda:2, Safira:3, Ametis
 Tipos de massa italiana | Espaguete|Spaghetti:1, Lasanha:2, Nhoque|Gnocchi:2, Penne:2, Fusilli|Parafuso:3, Talharim|Tagliatelle:3, Ravioli|Ravióli:3, Capeletti:3, Canelone|Cannelloni:4, Fettuccine:4, Farfalle|Gravatinha:4, Rigatoni:4, Linguine:5, Pappardelle:5, Tortellini:5, Conchiglioni:5, Orecchiette:6, Bucatini:6, Orzo|Risoni:6, Ditalini:6, Cavatappi:7, Rotelle:7, Manicotti:7, Agnolotti:7, Tortelloni:8, Strozzapreti:8, Gemelli:8, Mafaldine:8, Paccheri:9, Trofie:9
 `;
 
-export const THEMES = expandThemes(
-  parseBank(BANK.trim() + "\n" + EXTRA_BANK.trim()),
-);
+/** Themes taken out of the game on purpose; their answers stay in the data files. */
+export const REMOVED_THEMES = new Set([
+  "Presidentes do Brasil",
+  "Personagens de Stranger Things",
+  "Línguas faladas na Índia",
+  "Personagens de novela",
+  "Cores de cabelo",
+]);
+
+export const THEMES = rescaleThemes(
+  expandThemes(parseBank(BANK.trim() + "\n" + EXTRA_BANK.trim())),
+  NEW_THEMES,
+).filter((theme) => !REMOVED_THEMES.has(theme.name));

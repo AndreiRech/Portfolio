@@ -3,6 +3,7 @@ import test from "node:test";
 import { THEMES } from "../data/themes.ts";
 import {
   THEMES_PER_DAY,
+  floorsFor,
   answerTheme,
   findAnswer,
   initialRarity,
@@ -26,17 +27,23 @@ test("every theme has enough answers, valid points and no duplicate spellings", 
       assert.ok(
         Number.isInteger(answer.points) &&
           answer.points >= 1 &&
-          answer.points <= 10,
+          answer.points <= 30,
         `${theme.name}: ${answer.name}`,
       );
       assert.ok(answer.keys.every(Boolean), `${theme.name}: ${answer.name}`);
     }
     assert.ok(
-      theme.answers.some((answer) => answer.points === 1),
+      theme.answers.some((answer) => answer.points <= 13),
       theme.name,
     );
     assert.ok(
-      theme.answers.some((answer) => answer.points >= 8),
+      theme.answers.some((answer) => answer.points >= 23),
+      theme.name,
+    );
+    // Exactly one answer is the most improbable of its theme.
+    assert.equal(
+      theme.answers.filter((answer) => answer.points === 30).length,
+      1,
       theme.name,
     );
   }
@@ -83,11 +90,14 @@ test("a day scores the rarity of each answer, skips score zero", () => {
   assert.equal(totalPoints(state), rare.points);
   assert.match(
     shareText(state, 1),
-    new RegExp(`^Raridade #1 · ${rare.points}/50`),
+    new RegExp(`^Raridade #1 · ${rare.points}/150`),
   );
-  assert.match(shareText(state, 1), new RegExp(`\nAndar ${rare.points}\n`));
+  assert.match(
+    shareText(state, 1),
+    new RegExp(`\nAndar ${floorsFor(rare.points)}\n`),
+  );
   assert.deepEqual(parseRarity(state), state);
-  assert.equal(parseRarity({ rounds: [{ answer: "x", points: 11 }] }), null);
+  assert.equal(parseRarity({ rounds: [{ answer: "x", points: 31 }] }), null);
 });
 
 test("reported animals and countries are accepted in their broad themes", () => {

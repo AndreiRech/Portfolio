@@ -4,13 +4,15 @@ import { CULTURE, ANIMAL_LETTERS } from "../data/culture.ts";
 import { AWARD_THEMES } from "../data/awards.ts";
 import { GEEK } from "../data/geek.ts";
 import { REVIEWED } from "../data/reviewed.ts";
-import { THEMES } from "../data/themes.ts";
+import { NEW_THEMES } from "../data/new/index.ts";
+import { REMOVED_THEMES, THEMES } from "../data/themes.ts";
 import { answerKey, findAnswer } from "./rarity.ts";
 
 test("the editorial review covers every existing category and all additions reach the playable bank", () => {
   const covered = new Set(
-    [...REVIEWED, ...GEEK, ...CULTURE, ...AWARD_THEMES]
+    [...REVIEWED, ...GEEK, ...CULTURE, ...AWARD_THEMES, ...NEW_THEMES]
       .map((theme) => theme.name)
+      .filter((name) => !REMOVED_THEMES.has(name))
       .concat(
         ANIMAL_LETTERS.map((letter) => `Animais que começam com ${letter}`),
       ),
@@ -18,6 +20,7 @@ test("the editorial review covers every existing category and all additions reac
   assert.equal(covered.size, THEMES.length);
   assert.ok(THEMES.every((theme) => covered.has(theme.name)));
   for (const reviewed of REVIEWED) {
+    if (REMOVED_THEMES.has(reviewed.name)) continue;
     const theme = THEMES.find((theme) => theme.name === reviewed.name);
     assert.ok(theme, reviewed.name);
     const keys = new Set(theme.answers.flatMap((answer) => answer.keys));
@@ -45,7 +48,7 @@ test("regional desserts and spellings are accepted with consistent scores", () =
     const answer = findAnswer(desserts, name);
     assert.ok(answer?.keys.includes(answerKey(name)), name);
   }
-  assert.equal(findAnswer(desserts, "Chico balanceado")?.points, 5);
+  assert.equal(findAnswer(desserts, "Chico balanceado")?.points, 13);
   assert.equal(
     findAnswer(desserts, "chico balançado"),
     findAnswer(desserts, "Chico balanceado"),

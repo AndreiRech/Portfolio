@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import snapshot from "../data/catalogs.json" with { type: "json" };
 import { REQUESTED } from "../data/requested.ts";
-import { THEMES } from "../data/themes.ts";
+import { REMOVED_THEMES, THEMES } from "../data/themes.ts";
 import { answerKey, findAnswer } from "./rarity.ts";
 
 const theme = (name: string) => {
@@ -33,13 +33,14 @@ test("player-reported gaps are accepted as common answers", () => {
   ] as const) {
     for (const name of names) {
       // Answers that many players give must not score as rarities.
-      assert.ok(exact(category, name)!.points <= 5, `${category}: ${name}`);
+      assert.ok(exact(category, name)!.points <= 13, `${category}: ${name}`);
     }
   }
 });
 
 test("every requested category exists and its additions reach the bank", () => {
   for (const requested of REQUESTED) {
+    if (REMOVED_THEMES.has(requested.name)) continue;
     const keys = new Set(
       theme(requested.name).answers.flatMap((answer) => answer.keys),
     );
@@ -57,8 +58,8 @@ test("catalog snapshots fill their themes without overriding editorial scores", 
     for (const [label] of rows.slice(0, 20)) exact(name, String(label));
   }
   // Editorial scores win over the catalog default of 8 for one-word titles.
-  assert.ok(exact("Profissões", "Pedreiro")!.points < 8);
-  assert.equal(exact("Profissões", "Vendedor")!.points, 2);
+  assert.ok(exact("Profissões", "Pedreiro")!.points < 22);
+  assert.equal(exact("Profissões", "Vendedor")!.points, 4);
   // "São Salvador" must not turn the Brazilian city into a world capital.
   assert.equal(findAnswer(theme("Capitais do mundo"), "Salvador"), null);
   exact("Capitais do mundo", "San Salvador");

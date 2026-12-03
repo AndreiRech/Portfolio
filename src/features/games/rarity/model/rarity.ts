@@ -1,13 +1,17 @@
 /**
  * Raridade: five themes a day. For each theme the visitor names one answer;
- * a listed answer scores its rarity, from 1 (the one everyone says) to 10
- * (the one almost nobody remembers). An unlisted answer can be retried; a
+ * a listed answer scores its rarity, from 1 (the one everyone says) to 29,
+ * and the single most improbable answer of a theme scores 30. An unlisted answer can be retried; a
  * passed theme scores zero.
  */
 import { gameSeed, seededRandom, shuffled } from "../../daily/model/daily.ts";
 
 export const THEMES_PER_DAY = 5;
-export const MAX_POINTS = 10;
+export const MAX_POINTS = 30;
+/** Points per dungeon floor: five answers dig at most 5 × 10 = 50 floors. */
+export const POINTS_PER_FLOOR = 3;
+export const floorsFor = (points: number) =>
+  Math.ceil(Math.max(0, points) / POINTS_PER_FLOOR);
 
 export type Answer = { name: string; keys: string[]; points: number };
 export type Theme = { name: string; answers: Answer[] };
@@ -167,6 +171,9 @@ export const isOver = (state: RarityState) =>
   state.rounds.length >= THEMES_PER_DAY;
 export const totalPoints = (state: RarityState) =>
   state.rounds.reduce((sum, round) => sum + round.points, 0);
+/** Dungeon depth: every answer digs one floor per three points. */
+export const totalFloors = (state: RarityState) =>
+  state.rounds.reduce((sum, round) => sum + floorsFor(round.points), 0);
 
 export type RarityResult =
   | { ok: true; state: RarityState; answer: Answer }
@@ -197,11 +204,11 @@ export const passTheme = (state: RarityState): RarityState =>
 /** Rarity names for the score bands. */
 export type Band = "common" | "uncommon" | "rare" | "legendary";
 export const band = (points: number): Band =>
-  points >= 10
+  points >= 28
     ? "legendary"
-    : points >= 7
+    : points >= 19
       ? "rare"
-      : points >= 4
+      : points >= 10
         ? "uncommon"
         : "common";
 
@@ -218,7 +225,7 @@ export function shareText(state: RarityState, day: number): string {
   );
   return [
     `Raridade #${day} · ${totalPoints(state)}/${THEMES_PER_DAY * MAX_POINTS}`,
-    `Andar ${totalPoints(state)}`,
+    `Andar ${totalFloors(state)}`,
     rows.join("  "),
   ].join("\n");
 }

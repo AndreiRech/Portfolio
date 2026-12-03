@@ -57,6 +57,8 @@ import DailyFinish from "@/features/games/daily/components/DailyFinish";
 import PortugueseOnly from "@/features/games/daily/components/PortugueseOnly";
 import {
   MAX_POINTS,
+  POINTS_PER_FLOOR,
+  floorsFor,
   THEMES_PER_DAY,
   band,
   isOver,
@@ -79,10 +81,12 @@ import {
   submitTimed,
 } from "../model/timed";
 
+const METER_SEGMENTS = MAX_POINTS / POINTS_PER_FLOOR;
+
 const fill = (text: string, values: Record<string, string | number>) =>
   text.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? ""));
 
-/** Ten pixel segments, lit progressively in sync with the live dive. */
+/** Ten pixel segments (one per dungeon floor), lit in sync with the live dive. */
 function Meter({
   points,
   finalPoints,
@@ -96,7 +100,7 @@ function Meter({
       data-band={band(finalPoints)}
       aria-hidden="true"
     >
-      {Array.from({ length: MAX_POINTS }, (_, index) => (
+      {Array.from({ length: METER_SEGMENTS }, (_, index) => (
         <i key={index} data-on={index < points} />
       ))}
     </span>
@@ -220,7 +224,7 @@ export default function RarityGame() {
       current.settled ? current : { ...current, settled: true },
     );
     if (roundPoints <= 0) return;
-    const tier = band(roundPoints);
+    const tier = band(roundPoints * POINTS_PER_FLOOR);
     if (tier === "legendary") sfx.meteorImpact();
     else if (tier === "rare") sfx.reveal(2);
     else if (tier === "uncommon") sfx.roundClear();
@@ -344,10 +348,16 @@ export default function RarityGame() {
     setJustClaimed(true);
   }
 
-  const shownPoints = revealed?.answer
+  // The live dive counts floors; the score shown is the answer's own 1–30.
+  const shownFloors = revealed?.answer
     ? liveProgress.settled
-      ? revealed.answer.points
+      ? floorsFor(revealed.answer.points)
       : liveProgress.shownPoints
+    : 0;
+  const shownPoints = revealed?.answer
+    ? liveProgress.settled || shownFloors >= floorsFor(revealed.answer.points)
+      ? revealed.answer.points
+      : Math.min(revealed.answer.points, shownFloors * POINTS_PER_FLOOR)
     : 0;
   const shownTotal =
     revealed?.answer && !liveProgress.settled
@@ -363,7 +373,7 @@ export default function RarityGame() {
         <span className="memory-best">
           {c.rarityDepth}{" "}
           <strong>
-            {shownTotal}/{THEMES_PER_DAY * MAX_POINTS}
+            {shownTotal}/{THEMES_PER_DAY * METER_SEGMENTS}
           </strong>
         </span>
       </div>
@@ -463,7 +473,7 @@ export default function RarityGame() {
               }
               data-tier={
                 revealed.answer
-                  ? motionProfile(revealed.answer.points).tier
+                  ? motionProfile(floorsFor(revealed.answer.points)).tier
                   : undefined
               }
               data-settled={liveProgress.settled}
@@ -471,9 +481,10 @@ export default function RarityGame() {
               <span className="rarity-theme-label">{revealed.theme.name}</span>
               {revealed.answer ? (
                 <>
-                  {liveProgress.settled && revealed.answer.points >= 4 ? (
+                  {liveProgress.settled &&
+                  floorsFor(revealed.answer.points) >= 4 ? (
                     <PixelRain
-                      points={revealed.answer.points}
+                      points={floorsFor(revealed.answer.points)}
                       seed={today.number * 31 + index}
                     />
                   ) : null}
@@ -481,7 +492,7 @@ export default function RarityGame() {
                     {revealed.answer.name}
                   </strong>
                   <Meter
-                    points={shownPoints}
+                    points={shownFloors}
                     finalPoints={revealed.answer.points}
                   />
                   <p role="status" className="rarity-verdict-line">

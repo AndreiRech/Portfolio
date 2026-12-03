@@ -10,7 +10,7 @@ import {
 } from "../../../collectibles/data/collectibles.ts";
 import { gameSeed, seededRandom } from "../../daily/model/daily.ts";
 import { FLOORS, biomeOf, type Biome } from "./descent.ts";
-import { band, type Band } from "./rarity.ts";
+import { band, POINTS_PER_FLOOR, type Band } from "./rarity.ts";
 
 export type MotionTier = "chip" | "dig" | "drill" | "meteor";
 
@@ -26,9 +26,10 @@ export type MotionProfile = {
   secondary: string;
 };
 
-export function motionProfile(points: number): MotionProfile {
-  const clamped = Math.max(0, Math.min(10, Math.round(points)));
-  const b = band(clamped);
+/** `floors` is the depth an answer digs (1–10), not its 1–30 score. */
+export function motionProfile(floors: number): MotionProfile {
+  const clamped = Math.max(0, Math.min(10, Math.round(floors)));
+  const b = band(clamped * POINTS_PER_FLOOR);
   if (b === "legendary") {
     return {
       tier: "meteor",

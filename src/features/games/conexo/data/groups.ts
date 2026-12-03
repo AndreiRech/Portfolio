@@ -1,4 +1,5 @@
 import type { ConexoGroup } from "../model/conexo.ts";
+import { MORE_GROUPS } from "./groups-extra.ts";
 
 /**
  * Group bank for the daily Conexo. Each puzzle takes one group per level
@@ -6,7 +7,7 @@ import type { ConexoGroup } from "../model/conexo.ts";
  * four words from each. Overlaps between groups of different themes are
  * deliberate red herrings; the puzzle builder never repeats a word.
  */
-export const GROUPS: ConexoGroup[] = [
+const BASE_GROUPS: ConexoGroup[] = [
   // Level 1: plain categories.
   {
     level: 1,
@@ -1559,3 +1560,5 @@ export const GROUPS: ConexoGroup[] = [
     words: ["Moinho", "Pé", "Rajada", "Instrumento", "Sopro", "Túnel"],
   },
 ];
+
+export const GROUPS: ConexoGroup[] = [...BASE_GROUPS, ...MORE_GROUPS];
