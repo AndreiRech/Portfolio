@@ -418,6 +418,7 @@ export default function CrosswordGame() {
                 return (
                   <button
                     key={key}
+                    type="button"
                     role="gridcell"
                     className="cw-cell"
                     data-active={activeCells.has(key)}

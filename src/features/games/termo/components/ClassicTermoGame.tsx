@@ -291,6 +291,7 @@ export default function ClassicTermoGame() {
             <div key={row} className="termo-keys">
               {index === 2 ? (
                 <button
+                  type="button"
                   className="termo-key termo-wide"
                   onClick={() => press("enter")}
                   aria-label={c.termoEnter}
@@ -301,6 +302,7 @@ export default function ClassicTermoGame() {
               {[...row].map((key) => (
                 <button
                   key={key}
+                  type="button"
                   className="termo-key"
                   data-mark={keyMarks.get(key)}
                   onClick={() => press(key)}
@@ -310,6 +312,7 @@ export default function ClassicTermoGame() {
               ))}
               {index === 1 ? (
                 <button
+                  type="button"
                   className="termo-key"
                   onClick={() => press("backspace")}
                   aria-label={c.termoDelete}
