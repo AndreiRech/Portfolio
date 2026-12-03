@@ -175,9 +175,8 @@ export function searchSongs<T extends SongName>(
 }
 
 /**
- * Songs the daily round may pick: every list but the volatile charts and the
- * personal playlist, deduplicated and sorted by id so the day's song does not
- * depend on how the lists are ordered.
+ * Songs the daily round may pick, deduplicated and sorted by id so the day's
+ * song does not depend on how the lists are ordered.
  */
 export function dailySongPool<T extends Pick<Song, "id">>(
   lists: readonly (readonly T[])[],
