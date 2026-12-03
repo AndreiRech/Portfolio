@@ -114,7 +114,7 @@ const en = {
     },
   },
   songDailyIntro:
-    "One song for everyone today, drawn from every list but the charts and my playlist. Eight attempts, from 0.1 s to 16 s.",
+    "One song for everyone today, drawn from the three top 50 lists: world, Brazil and all time. Eight attempts, from 0.1 s to 16 s.",
   songDailyWon: "Got it in {n}.",
   songDailyLost: "It was {title} by {artist}.",
   songYear: "Released in {y}",
@@ -628,7 +628,7 @@ const pt: typeof en = {
     },
   },
   songDailyIntro:
-    "Uma música para todo mundo hoje, sorteada de todas as listas menos as paradas e a minha playlist. Oito tentativas, de 0,1 s a 16 s.",
+    "Uma música para todo mundo hoje, sorteada das três listas top 50: mundo, Brasil e da história. Oito tentativas, de 0,1 s a 16 s.",
   songDailyWon: "Acertou em {n}.",
   songDailyLost: "Era {title}, de {artist}.",
   songYear: "Lançada em {y}",

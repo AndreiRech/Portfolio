@@ -69,12 +69,15 @@ const SONG_CATEGORIES = {
 type SongCategory = keyof typeof SONG_CATEGORIES;
 const CATEGORY_IDS = Object.keys(SONG_CATEGORIES) as SongCategory[];
 const PLAYABLE = Object.values(SONG_CATEGORIES);
-/** Lists that change rarely; the charts and the playlist stay out of the daily draw. */
+/**
+ * The daily song comes only from the three top 50 lists: world, Brazil and
+ * all time. Refreshing the chart snapshots changes the pool, so the day's
+ * song may change on the deploy that ships them.
+ */
 const DAILY_POOL = dailySongPool([
+  SONG_CATEGORIES.global,
+  SONG_CATEGORIES.brazil,
   SONG_CATEGORIES.allTime,
-  SONG_CATEGORIES.byYear,
-  SONG_CATEGORIES.classics,
-  SONG_CATEGORIES.brazilClassics,
 ]);
 
 /**

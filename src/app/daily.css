@@ -1672,18 +1672,17 @@ button.termo-tile {
   color: var(--fg);
   background: color-mix(in srgb, var(--accent) 16%, var(--bg));
 }
-.termo-multi {
-  display: grid;
-  grid-template-columns: 1fr;
+.termo-multi,
+.termo-pair {
+  display: flex;
+  flex-wrap: wrap;
   justify-content: center;
-  gap: 28px;
+  gap: var(--board-gap, 28px);
+}
+.termo-multi {
   width: fit-content;
   max-width: 100%;
   margin: 0 auto;
-}
-.termo-multi[data-boards="2"],
-.termo-multi[data-boards="4"] {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .termo-variant .termo-row {
   --tile: clamp(36px, 7vw, 52px);
@@ -1833,7 +1832,7 @@ button.termo-tile {
     inset-inline: 3px;
   }
   .termo-multi {
-    gap: 12px;
+    --board-gap: 12px;
   }
   .termo-variant[data-mode="counts"] .termo-row {
     --tile: clamp(30px, 8vw, 42px);
@@ -1867,8 +1866,7 @@ button.termo-tile {
 }
 @media (min-width: 1100px) {
   .termo-multi[data-boards="4"] {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 16px;
+    --board-gap: 16px;
   }
   .termo-multi[data-boards="4"] .termo-row {
     --tile: 36px;
