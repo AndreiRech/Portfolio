@@ -866,6 +866,11 @@ body:has(.game-help-backdrop) {
 .games-page[data-fullscreen="true"] .termo-row {
   --tile: clamp(54px, 9vw, 68px);
 }
+.games-page[data-fullscreen="true"]
+  .termo-multi:is([data-boards="2"], [data-boards="4"])
+  .termo-row {
+  --tile: clamp(32px, 3.4vw, 52px);
+}
 .games-page[data-fullscreen="true"] .mine-grid {
   grid-template-columns: repeat(var(--side), minmax(30px, 38px));
 }

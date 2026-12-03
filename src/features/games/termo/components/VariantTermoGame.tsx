@@ -5,6 +5,7 @@ import {
   useMemo,
   useState,
   type CSSProperties,
+  type ReactNode,
 } from "react";
 import { Delete, LockKeyhole } from "lucide-react";
 import { useSettings } from "@/shared/i18n/SettingsContext";
@@ -44,6 +45,18 @@ const KEYS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
 const fill = (text: string, values: Record<string, string | number>) =>
   text.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? ""));
 const RANK: Record<Mark, number> = { wrong: 0, place: 1, right: 2 };
+/**
+ * Boards wrap in pairs: side by side when they fit (4x1), one pair per line
+ * when they don't (2x2), then one board per line (1x4). Never overlapping.
+ */
+const pairs = (boards: ReactNode[]) =>
+  boards.length < 2
+    ? boards
+    : Array.from({ length: Math.ceil(boards.length / 2) }, (_, index) => (
+        <div className="termo-pair" key={index}>
+          {boards.slice(index * 2, index * 2 + 2)}
+        </div>
+      ));
 
 export default function VariantTermoGame({
   mode,
@@ -342,7 +355,7 @@ export default function VariantTermoGame({
         </>
       ) : (
         <div className="termo-multi" data-boards={config.boards}>
-          {puzzle.answers.map((answer, board) => {
+          {pairs(puzzle.answers.map((answer, board) => {
             const solved = solvedBoard(state, answer);
             return (
               <section
@@ -458,7 +471,7 @@ export default function VariantTermoGame({
                 </div>
               </section>
             );
-          })}
+          }))}
         </div>
       )}
       <p className="song-status termo-notice" role="status" aria-live="polite">
